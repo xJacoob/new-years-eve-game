@@ -43,6 +43,11 @@ export function handleHost(
     socket.on('removePlayer', (playerId) => act(() => game.removePlayer(playerId)))
     socket.on('newGame', (keepPlayers) => act(() => game.reset(keepPlayers === true)))
 
+    socket.on('getSongs', (reply) => {
+      if (typeof reply !== 'function') return
+      reply(game.songs.map((song, index) => ({ ...song, number: index + 1 })))
+    })
+
     socket.on('disconnect', () => {
       if (socket !== active) return
       active = null

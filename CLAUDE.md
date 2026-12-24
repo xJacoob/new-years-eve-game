@@ -58,6 +58,10 @@ Stack: TypeScript, React, Vite, Tailwind, Motion, Node.js, Socket.IO.
   zasłaniać (wymóg YouTube), min. 200×200 px.
 - Safari włącza dźwięk tylko w bezpośredniej reakcji na kliknięcie. `playVideo()` musi paść od razu
   w obsłudze kliknięcia, a nie dopiero po odpowiedzi serwera (`playNow` w `useMusic.ts`).
+- Zaraz po `cueVideoById` odtwarzacz nie zna jeszcze filmu: `playVideo()` daje błąd 2, a spóźniona
+  gotowość (stan 5) kasuje start. Muzykę puszczaj tylko przez `startPlayer` w `useMusic.ts`.
+- Sprawdzanie linków (`LinkCheck.tsx`) ma własny odtwarzacz i działa tylko poza rundą. Na stronie nie
+  mogą grać dwa odtwarzacze naraz.
 - Zmiany w odtwarzaczu sprawdzaj na prawdziwym YouTube w Chrome i w WebKit.
 - Telefony łączą się po `http://`, więc nie działają tam API wymagające HTTPS, np.
   `crypto.randomUUID` i Wake Lock.

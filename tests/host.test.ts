@@ -116,6 +116,16 @@ it('usunięty gracz wraca na ekran z imieniem i może dołączyć od nowa', asyn
   expect(host.state?.players).toEqual([])
 })
 
+it('listę piosenek do sprawdzenia dostaje tylko panel', async () => {
+  const host = open<HostState>('/host')
+  const list = await host.socket.emitWithAck('getSongs')
+  expect(list).toHaveLength(songs.length)
+  expect(list[1]).toMatchObject({ number: 2, videoId: songs[1]!.videoId, title: songs[1]!.title })
+  for (const channel of ['/', '/tv']) {
+    await expect(open(channel).socket.timeout(300).emitWithAck('getSongs')).rejects.toThrow()
+  }
+})
+
 it('dziwne meldunki nie psują gry', async () => {
   const host = open<HostState>('/host')
   host.socket.emit('start')

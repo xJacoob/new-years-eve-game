@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
-import type { HostEvents, HostRequests, HostState } from '../../../shared/types.ts'
+import type { Socket } from 'socket.io-client'
+import type { HostEvents, HostRequests, HostState, Phase } from '../../../shared/types.ts'
 import { Button, SmallButton } from '../Button.tsx'
 import { ConnectionBadge } from '../ConnectionBadge.tsx'
+import { LinkCheck } from '../LinkCheck.tsx'
 import { PlayerEditor } from '../PlayerEditor.tsx'
 import { PlayerList } from '../PlayerList.tsx'
 import { useSocket } from '../useSocket.ts'
@@ -22,24 +24,7 @@ export function Host() {
     }
   }, [socket])
 
-  const music = useMusic({
-    song: state?.song ?? null,
-    // Bez serwera nikt nie może się zgłosić, więc muzyka też staje.
-    musicOn: connected && !!state?.musicOn,
-    mayPlay: connected && !!state && !['lobby', 'answering', 'podium'].includes(state.phase),
-    onPlay: () => socket.emit('play'),
-    onPause: () => socket.emit('pause'),
-    // volatile: meldunku, który nie mógł wyjść od razu, nie wysyłamy z opóźnieniem.
-    onReport: (report) => socket.volatile.emit('report', report),
-  })
-
-  const playing = !!state?.musicOn
-  const inLobby = !state || state.phase === 'lobby'
-  const answering = state?.phase === 'answering'
-  const onPodium = state?.phase === 'podium'
-  const [edited, setEdited] = useState<string | null>(null)
-  const everyoneLocked =
-    state?.phase === 'playing' && state.players.length > 0 && state.players.every((p) => p.locked)
+  const [checking, setChecking] = useState(false)
 
   return (
     <main className="mx-auto flex max-w-6xl flex-col gap-4 p-6">
@@ -72,229 +57,285 @@ export function Host() {
         </Warning>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
-        <section className="flex min-w-0 flex-col gap-4">
-          {inLobby ? (
-            <div>
-              <p className="text-lg">Poczekalnia. Piosenki na liście: {state?.songCount ?? '…'}</p>
-              <p className="text-slate-300">Gdy wszyscy dołączą, rozpocznij grę.</p>
-            </div>
-          ) : (
-            <div>
-              <p className="text-slate-300">
-                Piosenka {state.songNumber}/{state.songCount}
-              </p>
-              <h2 className="text-3xl font-bold break-words">{state.song?.title}</h2>
-              <p className="text-xl">{state.song?.artist}</p>
-            </div>
-          )}
+      {checking ? (
+        <LinkCheck
+          disabled={!connected}
+          getSongs={() => socket.timeout(5000).emitWithAck('getSongs')}
+          onClose={() => setChecking(false)}
+        />
+      ) : (
+        <GamePanel
+          socket={socket}
+          state={state}
+          connected={connected}
+          onCheckLinks={() => {
+            socket.emit('pause')
+            setChecking(true)
+          }}
+        />
+      )}
+    </main>
+  )
+}
 
-          {/* Na odtwarzaczu nic nie może leżeć. Tego wymaga YouTube. */}
-          <div
-            ref={music.container}
-            className="aspect-video min-h-[270px] w-full max-w-3xl bg-black"
-          />
+/** Fazy, w których nie trwa żadna runda, więc można bezpiecznie sprawdzać linki. */
+const BETWEEN_ROUNDS: Phase[] = ['lobby', 'ready', 'revealed', 'podium']
 
-          {music.error && <Warning title={music.error} />}
-          {music.hint && !music.error && (
-            <Warning
-              title={
-                music.hint === 'blocked'
-                  ? 'Przeglądarka zablokowała dźwięk'
-                  : 'Muzyka jeszcze nie ruszyła'
-              }
-            >
-              <p>
-                {music.hint === 'stuck' && 'Może trwa reklama albo film się ładuje. Jeśli nie: '}
-                Kliknij odtwarzanie w samym odtwarzaczu. W Safari ustaw też na stałe: Safari →
-                Ustawienia → Witryny → Autoodtwarzanie → localhost → Zezwalaj na całe
-                autoodtwarzanie.
-              </p>
-            </Warning>
-          )}
+function GamePanel(props: {
+  socket: Socket<HostEvents, HostRequests>
+  state: HostState | null
+  connected: boolean
+  onCheckLinks: () => void
+}) {
+  const { socket, state, connected } = props
+  const music = useMusic({
+    song: state?.song ?? null,
+    // Bez serwera nikt nie może się zgłosić, więc muzyka też staje.
+    musicOn: connected && !!state?.musicOn,
+    mayPlay: connected && !!state && !['lobby', 'answering', 'podium'].includes(state.phase),
+    onPlay: () => socket.emit('play'),
+    onPause: () => socket.emit('pause'),
+    // volatile: meldunku, który nie mógł wyjść od razu, nie wysyłamy z opóźnieniem.
+    onReport: (report) => socket.volatile.emit('report', report),
+  })
 
-          {inLobby ? (
+  const playing = !!state?.musicOn
+  const inLobby = !state || state.phase === 'lobby'
+  const answering = state?.phase === 'answering'
+  const onPodium = state?.phase === 'podium'
+  const [edited, setEdited] = useState<string | null>(null)
+  const everyoneLocked =
+    state?.phase === 'playing' && state.players.length > 0 && state.players.every((p) => p.locked)
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
+      <section className="flex min-w-0 flex-col gap-4">
+        {inLobby ? (
+          <div>
+            <p className="text-lg">Poczekalnia. Piosenki na liście: {state?.songCount ?? '…'}</p>
+            <p className="text-slate-300">Gdy wszyscy dołączą, rozpocznij grę.</p>
+          </div>
+        ) : (
+          <div>
+            <p className="text-slate-300">
+              Piosenka {state.songNumber}/{state.songCount}
+            </p>
+            <h2 className="text-3xl font-bold break-words">{state.song?.title}</h2>
+            <p className="text-xl">{state.song?.artist}</p>
+          </div>
+        )}
+
+        {/* Na odtwarzaczu nic nie może leżeć. Tego wymaga YouTube. */}
+        <div
+          ref={music.container}
+          className="aspect-video min-h-[270px] w-full max-w-3xl bg-black"
+        />
+
+        {music.error && <Warning title={music.error} />}
+        {music.hint && !music.error && (
+          <Warning
+            title={
+              music.hint === 'blocked'
+                ? 'Przeglądarka zablokowała dźwięk'
+                : 'Muzyka jeszcze nie ruszyła'
+            }
+          >
+            <p>
+              {music.hint === 'stuck' && 'Może trwa reklama albo film się ładuje. Jeśli nie: '}
+              Kliknij odtwarzanie w samym odtwarzaczu. W Safari ustaw też na stałe: Safari →
+              Ustawienia → Witryny → Autoodtwarzanie → localhost → Zezwalaj na całe
+              autoodtwarzanie.
+            </p>
+          </Warning>
+        )}
+
+        {inLobby ? (
+          <Button
+            primary
+            disabled={!connected || !state?.songCount}
+            onClick={() => socket.emit('start')}
+          >
+            Rozpocznij grę
+          </Button>
+        ) : (
+          <div className="flex flex-wrap gap-2">
             <Button
               primary
-              disabled={!connected || !state?.songCount}
-              onClick={() => socket.emit('start')}
+              disabled={!connected || !music.ready || answering || onPodium}
+              onClick={() => {
+                if (!playing) music.playNow()
+                socket.emit(playing ? 'pause' : 'play')
+              }}
             >
-              Rozpocznij grę
+              {playing ? 'Stop' : 'Start'}
             </Button>
-          ) : (
+            {[-10, -5, 5, 10].map((seconds) => (
+              <Button
+                key={seconds}
+                disabled={!connected || !music.ready || onPodium}
+                onClick={() => music.seekBy(seconds)}
+              >
+                {seconds > 0 ? '+' : '−'}
+                {Math.abs(seconds)} s
+              </Button>
+            ))}
+          </div>
+        )}
+        {!inLobby && (
+          <div className="flex flex-wrap gap-2">
+            <Button
+              disabled={!connected || answering || onPodium || state.songNumber <= 1}
+              onClick={() => socket.emit('previous')}
+            >
+              ← Poprzednia
+            </Button>
+            <Button
+              disabled={
+                !connected || answering || onPodium || state.songNumber >= state.songCount
+              }
+              onClick={() => socket.emit('next')}
+            >
+              Następna →
+            </Button>
+          </div>
+        )}
+
+        {onPodium && (
+          <div className="flex flex-col items-start gap-3 rounded-lg bg-slate-800 p-4">
+            <p className="text-2xl font-bold">Koniec gry. Podium jest na telewizorze</p>
+            <Button disabled={!connected} onClick={() => socket.emit('resume')}>
+              Wróć do piosenek
+            </Button>
+          </div>
+        )}
+
+        {!inLobby && !onPodium && (
+          <div className="flex flex-col gap-3 rounded-lg bg-slate-800 p-4">
+            <p className="text-2xl font-bold" aria-live="polite">
+              {describe(state)}
+            </p>
+            {everyoneLocked && (
+              <p className="text-amber-400">Wszyscy są zablokowani. Możesz pokazać odpowiedź.</p>
+            )}
             <div className="flex flex-wrap gap-2">
               <Button
                 primary
-                disabled={!connected || !music.ready || answering || onPodium}
+                disabled={!connected || !answering}
                 onClick={() => {
-                  if (!playing) music.playNow()
-                  socket.emit(playing ? 'pause' : 'play')
+                  music.playNow()
+                  socket.emit('correct')
                 }}
               >
-                {playing ? 'Stop' : 'Start'}
-              </Button>
-              {[-10, -5, 5, 10].map((seconds) => (
-                <Button
-                  key={seconds}
-                  disabled={!connected || !music.ready || onPodium}
-                  onClick={() => music.seekBy(seconds)}
-                >
-                  {seconds > 0 ? '+' : '−'}
-                  {Math.abs(seconds)} s
-                </Button>
-              ))}
-            </div>
-          )}
-          {!inLobby && (
-            <div className="flex flex-wrap gap-2">
-              <Button
-                disabled={!connected || answering || onPodium || state.songNumber <= 1}
-                onClick={() => socket.emit('previous')}
-              >
-                ← Poprzednia
+                Dobrze
               </Button>
               <Button
-                disabled={
-                  !connected || answering || onPodium || state.songNumber >= state.songCount
-                }
-                onClick={() => socket.emit('next')}
+                danger
+                disabled={!connected || !answering}
+                onClick={() => {
+                  music.playNow()
+                  socket.emit('wrong')
+                }}
               >
-                Następna →
+                Źle
               </Button>
-            </div>
-          )}
-
-          {onPodium && (
-            <div className="flex flex-col items-start gap-3 rounded-lg bg-slate-800 p-4">
-              <p className="text-2xl font-bold">Koniec gry. Podium jest na telewizorze</p>
-              <Button disabled={!connected} onClick={() => socket.emit('resume')}>
-                Wróć do piosenek
-              </Button>
-            </div>
-          )}
-
-          {!inLobby && !onPodium && (
-            <div className="flex flex-col gap-3 rounded-lg bg-slate-800 p-4">
-              <p className="text-2xl font-bold" aria-live="polite">
-                {describe(state)}
-              </p>
-              {everyoneLocked && (
-                <p className="text-amber-400">Wszyscy są zablokowani. Możesz pokazać odpowiedź.</p>
-              )}
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  primary
-                  disabled={!connected || !answering}
-                  onClick={() => {
-                    music.playNow()
-                    socket.emit('correct')
-                  }}
-                >
-                  Dobrze
-                </Button>
-                <Button
-                  danger
-                  disabled={!connected || !answering}
-                  onClick={() => {
-                    music.playNow()
-                    socket.emit('wrong')
-                  }}
-                >
-                  Źle
-                </Button>
-                <Button
-                  disabled={!connected || !['playing', 'paused'].includes(state.phase)}
-                  onClick={() => socket.emit('reveal')}
-                >
-                  Pokaż odpowiedź
-                </Button>
-                <Button disabled={!connected || !state.undo} onClick={() => socket.emit('undo')}>
-                  Cofnij ostatnią decyzję
-                  {state.undo &&
-                    ` (${state.undo.kind === 'correct' ? 'Dobrze' : 'Źle'}: ${state.undo.name})`}
-                </Button>
-              </div>
-            </div>
-          )}
-
-          <div className="flex flex-wrap items-start gap-2">
-            {!inLobby && !onPodium && (
               <Button
-                // Po ostatniej piosence to jest następny krok, więc się wyróżnia.
-                primary={state.phase === 'revealed' && state.songNumber === state.songCount}
-                disabled={!connected || answering}
-                onClick={() => socket.emit('finish')}
+                disabled={!connected || !['playing', 'paused'].includes(state.phase)}
+                onClick={() => socket.emit('reveal')}
               >
-                Zakończ i pokaż podium
+                Pokaż odpowiedź
               </Button>
-            )}
-            <NewGame
-              disabled={!connected}
-              onConfirm={(keepPlayers) => {
-                setEdited(null)
-                socket.emit('newGame', keepPlayers)
-              }}
-            />
+              <Button disabled={!connected || !state.undo} onClick={() => socket.emit('undo')}>
+                Cofnij ostatnią decyzję
+                {state.undo &&
+                  ` (${state.undo.kind === 'correct' ? 'Dobrze' : 'Źle'}: ${state.undo.name})`}
+              </Button>
+            </div>
           </div>
-        </section>
+        )}
 
-        <aside className="flex min-w-0 flex-col gap-4">
+        <div className="flex flex-wrap items-start gap-2">
           {!inLobby && !onPodium && (
-            <div className="rounded-lg bg-slate-800 p-4">
-              <p className="text-5xl font-bold tabular-nums">{state.points} pkt</p>
-              <p className="text-slate-300 tabular-nums">
-                {state.seconds} s grania · {state.running ? 'punkty spadają' : 'punkty stoją'}
-              </p>
-            </div>
+            <Button
+              // Po ostatniej piosence to jest następny krok, więc się wyróżnia.
+              primary={state.phase === 'revealed' && state.songNumber === state.songCount}
+              disabled={!connected || answering}
+              onClick={() => socket.emit('finish')}
+            >
+              Zakończ i pokaż podium
+            </Button>
           )}
-          <h2 className="text-xl font-bold">Gracze ({state?.players.length ?? 0})</h2>
-          {!inLobby && !onPodium && (
-            <p className="text-slate-300">
-              Komuś nie działa telefon? Gdy muzyka gra, kliknij przy nim „Odpowiada”.
-            </p>
-          )}
-          <PlayerList
-            players={state?.players ?? []}
-            answering={state?.answering}
-            ranked={!inLobby}
-            action={(player) => (
-              <span className="flex w-full gap-2">
-                {!inLobby && !onPodium && (
-                  <SmallButton
-                    disabled={!connected || !state.running || player.locked}
-                    onClick={() => socket.emit('pick', player.id)}
-                  >
-                    Odpowiada
-                  </SmallButton>
-                )}
-                <SmallButton
-                  aria-expanded={edited === player.id}
-                  onClick={() => setEdited(edited === player.id ? null : player.id)}
-                >
-                  {edited === player.id ? 'Zamknij' : 'Popraw'}
-                </SmallButton>
-              </span>
-            )}
-            details={(player) =>
-              edited === player.id && (
-                <PlayerEditor
-                  player={player}
-                  disabled={!connected}
-                  onAdjust={(points) => {
-                    socket.emit('adjust', player.id, points)
-                    setEdited(null)
-                  }}
-                  onRemove={() => {
-                    socket.emit('removePlayer', player.id)
-                    setEdited(null)
-                  }}
-                />
-              )
-            }
+          <Button
+            disabled={!connected || !state || !BETWEEN_ROUNDS.includes(state.phase)}
+            onClick={props.onCheckLinks}
+          >
+            Sprawdź linki
+          </Button>
+          <NewGame
+            disabled={!connected}
+            onConfirm={(keepPlayers) => {
+              setEdited(null)
+              socket.emit('newGame', keepPlayers)
+            }}
           />
-        </aside>
-      </div>
-    </main>
+        </div>
+      </section>
+
+      <aside className="flex min-w-0 flex-col gap-4">
+        {!inLobby && !onPodium && (
+          <div className="rounded-lg bg-slate-800 p-4">
+            <p className="text-5xl font-bold tabular-nums">{state.points} pkt</p>
+            <p className="text-slate-300 tabular-nums">
+              {state.seconds} s grania · {state.running ? 'punkty spadają' : 'punkty stoją'}
+            </p>
+          </div>
+        )}
+        <h2 className="text-xl font-bold">Gracze ({state?.players.length ?? 0})</h2>
+        {!inLobby && !onPodium && (
+          <p className="text-slate-300">
+            Komuś nie działa telefon? Gdy muzyka gra, kliknij przy nim „Odpowiada”.
+          </p>
+        )}
+        <PlayerList
+          players={state?.players ?? []}
+          answering={state?.answering}
+          ranked={!inLobby}
+          action={(player) => (
+            <span className="flex w-full gap-2">
+              {!inLobby && !onPodium && (
+                <SmallButton
+                  disabled={!connected || !state.running || player.locked}
+                  onClick={() => socket.emit('pick', player.id)}
+                >
+                  Odpowiada
+                </SmallButton>
+              )}
+              <SmallButton
+                aria-expanded={edited === player.id}
+                onClick={() => setEdited(edited === player.id ? null : player.id)}
+              >
+                {edited === player.id ? 'Zamknij' : 'Popraw'}
+              </SmallButton>
+            </span>
+          )}
+          details={(player) =>
+            edited === player.id && (
+              <PlayerEditor
+                player={player}
+                disabled={!connected}
+                onAdjust={(points) => {
+                  socket.emit('adjust', player.id, points)
+                  setEdited(null)
+                }}
+                onRemove={() => {
+                  socket.emit('removePlayer', player.id)
+                  setEdited(null)
+                }}
+              />
+            )
+          }
+        />
+      </aside>
+    </div>
   )
 }
 

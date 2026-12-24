@@ -21,6 +21,8 @@ const REPORT_MS = 500
 const STALL_MS = 800
 /** Przez tyle po naszym poleceniu nie bierzemy zmian w odtwarzaczu za kliknięcie człowieka. */
 const COMMAND_MS = 1000
+/** Tyle czekamy na skutek polecenia "załaduj i graj", zanim spróbujemy zwykłego "graj". */
+const LOAD_MS = 2000
 /** Po tylu sekundach ciszy podpowiadamy, co może być nie tak. */
 const STUCK_MS = 5000
 
@@ -46,6 +48,8 @@ export function useMusic(options: Options) {
   const cuedAt = useRef(0)
   /** Tuż po zmianie piosenki odtwarzacz podaje jeszcze stan i czas poprzedniej. */
   const switching = useRef(false)
+  /** Kiedy wysłaliśmy polecenie "załaduj i graj" dla tej piosenki. */
+  const loadSentAt = useRef(-Infinity)
 
   const videoId = options.song?.videoId ?? null
   const { musicOn } = options
@@ -57,8 +61,29 @@ export function useMusic(options: Options) {
   function cue(id: string, seconds: number) {
     cuedAt.current = seconds
     switching.current = true
+    loadSentAt.current = -Infinity
     noteCommand(false)
     player.current?.cueVideoById({ videoId: id, startSeconds: seconds })
+  }
+
+  /**
+   * Puszcza film. Tuż po zmianie piosenki YouTube nie zna jeszcze nowego filmu i na zwykłe
+   * "graj" odpowiada błędem. Wtedy każemy mu załadować film i od razu grać. Robimy to
+   * w chwili kliknięcia, bo tylko wtedy Safari pozwala włączyć dźwięk.
+   */
+  function startPlayer() {
+    noteCommand(true)
+    const now = performance.now()
+    if (now - loadSentAt.current < LOAD_MS) return // polecenie jest już w drodze
+    if (switching.current && latest.current.song) {
+      loadSentAt.current = now
+      player.current?.loadVideoById({
+        videoId: latest.current.song.videoId,
+        startSeconds: cuedAt.current,
+      })
+    } else {
+      player.current?.playVideo()
+    }
   }
 
   /** Film jest załadowany, ale jeszcze nie ruszył. */
@@ -89,7 +114,13 @@ export function useMusic(options: Options) {
       ) {
         switching.current = false
       }
+      if (state === PlayerState.Cued) {
+        // YouTube potrafi zgłosić gotowość dopiero po poleceniu "graj" i je pominąć.
+        loadSentAt.current = -Infinity
+        if (now.musicOn || (command.current.play && !byHuman())) startPlayer()
+      }
       if (state === PlayerState.Playing) {
+        loadSentAt.current = -Infinity
         setHint(null)
         if (now.musicOn) return
         // Sami przed chwilą kazaliśmy grać i czekamy tylko, aż serwer to potwierdzi.
@@ -154,9 +185,12 @@ export function useMusic(options: Options) {
   // 3. Serwer decyduje, czy film ma grać.
   useEffect(() => {
     if (!ready || !videoId) return
-    noteCommand(musicOn)
-    if (musicOn) player.current!.playVideo()
-    else if (!notStarted()) player.current!.pauseVideo()
+    if (musicOn) {
+      startPlayer()
+      return
+    }
+    noteCommand(false)
+    if (!notStarted()) player.current!.pauseVideo()
   }, [ready, videoId, musicOn])
 
   // 4. Meldunki dla serwera.
@@ -196,10 +230,7 @@ export function useMusic(options: Options) {
    * Puszcza film od razu w chwili kliknięcia, bez czekania na serwer.
    * Safari pozwala włączyć dźwięk tylko w bezpośredniej reakcji na kliknięcie.
    */
-  function playNow() {
-    noteCommand(true)
-    player.current?.playVideo()
-  }
+  const playNow = startPlayer
 
   /** Przewija o podaną liczbę sekund. Nie zmienia punktów ani tego, czy muzyka gra. */
   function seekBy(seconds: number) {

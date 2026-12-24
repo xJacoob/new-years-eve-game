@@ -9,6 +9,9 @@ export type Song = {
   startAt?: number
 }
 
+/** Piosenka na liście do sprawdzenia linków. Trafia tylko do panelu. */
+export type SongToCheck = Song & { number: number; videoId: string }
+
 /** Dane do dołączenia pokazywane na telewizorze. */
 export type JoinInfo = {
   url: string
@@ -162,4 +165,5 @@ export type HostRequests = {
   adjust: (playerId: string, points: number) => void
   removePlayer: (playerId: string) => void
   newGame: (keepPlayers: boolean) => void
+  getSongs: (reply: (songs: SongToCheck[]) => void) => void
 }

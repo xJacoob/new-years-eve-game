@@ -11,7 +11,10 @@ export const PlayerState = {
 
 export type YouTubePlayer = {
   cueVideoById(options: { videoId: string; startSeconds: number }): void
+  loadVideoById(options: { videoId: string; startSeconds: number }): void
   playVideo(): void
+  stopVideo(): void
+  mute(): void
   pauseVideo(): void
   seekTo(seconds: number, allowSeekAhead: boolean): void
   getPlayerState(): number
@@ -67,7 +70,8 @@ export function describeError(code: number): string {
       return 'Film został usunięty albo jest prywatny.'
     case 101:
     case 150:
-      return 'Właściciel filmu nie pozwala odtwarzać go poza YouTube.'
+      // YouTube podaje ten sam kod także dla filmów, które nie istnieją.
+      return 'YouTube nie odtworzy tego filmu w grze: jest zablokowany albo już nie istnieje. Znajdź inny link.'
     case 153:
       return 'YouTube nie rozpoznał strony. Otwórz panel przez http://localhost.'
     default:
