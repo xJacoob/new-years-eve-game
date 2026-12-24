@@ -1,5 +1,6 @@
-import { useEffect, useMemo } from 'react'
-import { AdditiveBlending, Color, ExtrudeGeometry, ShapeGeometry } from 'three'
+import { useFrame } from '@react-three/fiber'
+import { useEffect, useMemo, useRef } from 'react'
+import { AdditiveBlending, Color, ExtrudeGeometry, type MeshBasicMaterial, ShapeGeometry } from 'three'
 import { fitFont, font, paint, toTexture } from './canvas.ts'
 import { roundedRect } from './geometry.ts'
 import type { Look } from './looks.ts'
@@ -16,7 +17,7 @@ export function Desk(props: {
   look: Look
   /** Zablokowany: szara tablica. */
   grey?: boolean
-  /** Odpowiada: jaśniejsza plama światła. */
+  /** Odpowiada: tablica zostaje jasna, gdy sala ciemnieje. */
   lit?: boolean
 }) {
   const { name, score, look, grey, lit } = props
@@ -46,6 +47,11 @@ export function Desk(props: {
     texture.needsUpdate = true
   }, [canvas, texture, name, score, color, ink])
 
+  const face = useRef<MeshBasicMaterial>(null)
+  useFrame(({ gl }) => {
+    face.current!.color.setScalar(lit ? 1 / gl.toneMappingExposure : 1)
+  })
+
   const pool = useMemo(() => toTexture(paint(128, 128, drawPool)), [])
 
   return (
@@ -55,7 +61,7 @@ export function Desk(props: {
           <meshBasicMaterial color={grey ? '#9a9ca6' : lit ? '#ffffff' : COLORS.bulb} />
         </mesh>
         <mesh geometry={front}>
-          <meshBasicMaterial map={texture} toneMapped={false} />
+          <meshBasicMaterial ref={face} map={texture} />
         </mesh>
       </group>
       <mesh position={[0, 0.34, -0.06]}>

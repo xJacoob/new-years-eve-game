@@ -16,7 +16,30 @@ export const Ball = ({ radius = 1, ...props }: BallProps) => (
   </mesh>
 )
 
+/** Środek dodatku względem środka głowy. Wokół niego dodatek się obraca. */
+export const GEAR_CENTER: Record<Look['accessory'], [number, number, number]> = {
+  cylinder: [0.06, 0.5, 0],
+  czapeczka: [-0.08, 0.5, 0],
+  melonik: [0, 0.42, 0],
+  'okulary 2027': [0, 0.15, 0.5],
+  gwiazdki: [0, 0.1, 0.5],
+  słuchawki: [0, 0.1, 0],
+  mucha: [0, -0.42, 0.4],
+  kokarda: [0.2, 0.46, 0.14],
+  boa: [0, -0.47, 0.02],
+}
+
+/** Dodatek ustawiony tak, że punkt zero to jego środek. */
 export function Accessory({ kind, paints }: { kind: Look['accessory']; paints: Paints }) {
+  const [x, y, z] = GEAR_CENTER[kind]
+  return (
+    <group position={[-x, -y, -z]}>
+      <Shape3d kind={kind} paints={paints} />
+    </group>
+  )
+}
+
+function Shape3d({ kind, paints }: { kind: Look['accessory']; paints: Paints }) {
   switch (kind) {
     case 'cylinder':
       return <TopHat {...paints} />
@@ -85,13 +108,20 @@ function Bowler({ suit, dark }: Paints) {
           <cylinderGeometry args={[0.342, 0.35, 0.09, 32]} />
         </mesh>
       </group>
-      {/* Sumiaste wąsy */}
+    </group>
+  )
+}
+
+/** Sumiaste wąsy. Osobno, bo zostają na twarzy, gdy melonik odlatuje. */
+export function Moustache({ material }: { material: Material }) {
+  return (
+    <group>
       {[-1, 1].map((side) => (
         <group key={side} position={[side * 0.1, -0.135, 0.46]} rotation-z={side * 0.32}>
-          <mesh material={dark} rotation-z={Math.PI / 2}>
+          <mesh material={material} rotation-z={Math.PI / 2}>
             <capsuleGeometry args={[0.052, 0.13, 4, 12]} />
           </mesh>
-          <Ball material={dark} position={[side * 0.12, 0.025, -0.02]} radius={0.036} />
+          <Ball material={material} position={[side * 0.12, 0.025, -0.02]} radius={0.036} />
         </group>
       ))}
     </group>

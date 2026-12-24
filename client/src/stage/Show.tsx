@@ -1,43 +1,77 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { JoinInfo, TvState } from '../../../shared/types.ts'
-import type { ShotName } from './CameraRig.tsx'
 import { FAMILY } from './canvas.ts'
-import { clockProgress, useScreenContent } from './content.ts'
-import { Players } from './Players.tsx'
+import { clockProgress, screenContent } from './content.ts'
+import { HIT_MS, type ShotName } from './director.ts'
+import { Effects } from './Effects.tsx'
+import { Lower } from './Lower.tsx'
+import { Mood } from './Mood.tsx'
+import { placeOf, Players } from './Players.tsx'
+import { shotFor } from './shots.ts'
 import { Stage } from './Stage.tsx'
+import { useDirector } from './useDirector.ts'
 
 type Props = {
   /** null: jeszcze nie ma połączenia z serwerem. */
   state: TvState | null
   join: JoinInfo | null
   connected: boolean
+  /** Ile razy prowadzący pominął animację. */
+  skips?: number
   /** Ujęcie wybrane w podglądzie. Zwykle kamera wybiera sama. */
   shot?: ShotName
   onLost?: () => void
 }
 
 /** Cały telewizor 3D dla danego stanu gry. Ten sam w grze i w podglądzie. */
-export function Show({ state, join, connected, shot, onLost }: Props) {
-  const screen = useScreenContent(state)
+export function Show({ state, join, connected, skips = 0, shot: forced, onLost }: Props) {
+  const { scene, now, step, skip } = useDirector(state, connected)
+  useEffect(() => {
+    if (skips > 0) skip()
+  }, [skips, skip])
+
   const [slow, setSlow] = useState(false)
   const chosen = state?.quality ?? 'auto'
   const quality = chosen === 'auto' ? (slow ? 'low' : 'high') : chosen
   const lobby = !state || state.phase === 'lobby'
-  const empty = lobby && !state?.players.length
+
+  const answeringId =
+    state?.phase === 'answering'
+      ? (state.players.find((player) => player.name === state.answering)?.id ?? null)
+      : null
+  const event = scene.cue?.event
+  // Na kogo patrzy kamera i reszta graczy.
+  const starId = answeringId ?? (event?.kind === 'correct' && step.shot === 'winner' ? event.playerId : null)
+  const star = placeOf(state, starId)
+  const shot = forced ?? step.shot
+  const falls = Object.entries(scene.acts).filter(([, act]) => act.kind === 'fall')
 
   return (
     <div className="relative h-dvh overflow-hidden" style={{ fontFamily: `"${FAMILY}", sans-serif` }}>
       <Stage
         quality={quality}
-        shot={shot ?? (empty ? 'hall' : 'game')}
-        screen={screen}
+        shot={shotFor(shot, star ?? placeOf(state, state?.players[0]?.id))}
+        shakeAt={Math.max(-1e9, ...falls.map(([, act]) => act.at + HIT_MS))}
+        screen={screenContent(state, step.screen === 'ranking')}
         progress={clockProgress(state)}
         onLost={onLost}
         onSlow={() => setSlow(true)}
       >
-        {state && <Players state={state} />}
+        <Mood target={answeringId ? star : null} />
+        {state && <Players state={state} acts={scene.acts} now={now} starId={starId} />}
+        <Effects
+          cue={scene.cue}
+          target={placeOf(state, event && 'playerId' in event ? event.playerId : null)}
+          rockets={falls.flatMap(([id, act]) => {
+            const target = placeOf(state, id)
+            return target && now < act.at + HIT_MS ? [{ id, at: act.at, target }] : []
+          })}
+          quality={quality}
+        />
       </Stage>
-      {join && state?.phase !== 'podium' && <JoinCard join={join} large={lobby} />}
+      {/* Gdy dużego ekranu nie widać, najważniejsze rzeczy są na pasku u dołu. */}
+      {state && shot !== 'game' && !lobby && <Lower state={state} />}
+      {join && state?.phase !== 'podium' && shot !== 'player' && shot !== 'winner' && <JoinCard join={join} large={lobby} />}
       {!connected && (
         <p
           role="status"

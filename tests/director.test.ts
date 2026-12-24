@@ -1,0 +1,143 @@
+import { describe, expect, it } from 'vitest'
+import type { TvState } from '../shared/types.ts'
+import {
+  detectEvent,
+  direct,
+  EMPTY_SCENE,
+  HIT_MS,
+  JOY_MS,
+  RISE_MS,
+  skipTo,
+  stepAt,
+} from '../client/src/stage/director.ts'
+import { lookOf } from '../client/src/stage/looks.ts'
+import { actPose, standing } from '../client/src/stage/poses.ts'
+
+const ACCESSORIES = Array.from({ length: 9 }, (_, seat) => lookOf(seat).accessory)
+const NAMES = ['Ala', 'Bob', 'Cyryl']
+function tv(part: Partial<TvState> & { locked?: string[] } = {}): TvState {
+  const { locked = [], ...rest } = part
+  return {
+    phase: 'playing',
+    songNumber: 3,
+    songCount: 10,
+    points: 800,
+    seconds: 5,
+    running: true,
+    musicOn: true,
+    answering: null,
+    answer: null,
+    quality: 'auto',
+    players: NAMES.map((name, seat) => ({
+      id: name.toLowerCase(),
+      name,
+      seat,
+      score: 0,
+      place: 1,
+      connected: true,
+      locked: locked.includes(name),
+    })),
+    ...rest,
+  }
+}
+const answering = (name: string, locked: string[] = []) => tv({ phase: 'answering', answering: name, locked })
+const revealed = (winner: string | null, part: Partial<TvState> = {}) =>
+  tv({
+    phase: 'revealed',
+    answer: { title: 'T', artist: 'A', cover: '', winner, points: winner ? 800 : 0 },
+    ...part,
+  })
+
+describe('rozpoznawanie zdarzeń', () => {
+  it('odróżnia zgłoszenie, dobrze, źle i brak zwycięzcy', () => {
+    expect(detectEvent(tv(), answering('Ala'))).toEqual({ kind: 'buzz', playerId: 'ala' })
+    expect(detectEvent(answering('Ala'), revealed('Ala'))).toEqual({ kind: 'correct', playerId: 'ala' })
+    expect(detectEvent(answering('Ala'), tv({ locked: ['Ala'] }))).toEqual({ kind: 'wrong', playerId: 'ala' })
+    expect(detectEvent(tv(), revealed(null))).toEqual({ kind: 'reveal' })
+  })
+
+  it('rozpoznaje cofnięcie, także gdy w tym czasie odpowiadał już ktoś inny', () => {
+    expect(detectEvent(revealed('Ala'), answering('Ala'))).toEqual({ kind: 'undo', playerId: 'ala' })
+    expect(detectEvent(tv({ locked: ['Ala'] }), answering('Ala'))).toEqual({ kind: 'undo', playerId: 'ala' })
+    expect(detectEvent(answering('Bob', ['Ala']), answering('Ala'))).toEqual({ kind: 'undo', playerId: 'ala' })
+  })
+
+  it('kolejna osoba po czyjejś pomyłce to zwykłe zgłoszenie', () => {
+    expect(detectEvent(tv({ locked: ['Ala'] }), answering('Bob', ['Ala']))).toEqual({
+      kind: 'buzz',
+      playerId: 'bob',
+    })
+  })
+
+  it('zmiana punktów, zegara albo listy graczy niczego nie uruchamia', () => {
+    expect(detectEvent(tv(), tv({ points: 760, seconds: 6 }))).toBeNull()
+    expect(detectEvent(tv(), { ...tv(), players: tv().players.slice(1) })).toBeNull()
+    expect(detectEvent(revealed('Ala'), revealed('Ala', { musicOn: false }))).toBeNull()
+  })
+
+  it('powrót do odsłoniętej piosenki nie wywołuje drugi raz radości', () => {
+    expect(detectEvent(tv({ songNumber: 4 }), revealed('Ala'))).toEqual({ kind: 'look' })
+    expect(detectEvent(revealed('Ala'), tv({ songNumber: 4, phase: 'ready' }))).toBeNull()
+  })
+})
+
+describe('scenariusz', () => {
+  it('pierwszy stan i powrót połączenia nie mają animacji', () => {
+    expect(direct(EMPTY_SCENE, null, revealed('Ala'), 0)).toEqual(EMPTY_SCENE)
+  })
+
+  it('dobrze: najpierw zwycięzca, na końcu zwykłe ujęcie z rankingiem', () => {
+    const { cue, acts } = direct(EMPTY_SCENE, answering('Ala'), revealed('Ala'), 1000)
+    expect(acts.ala?.kind).toBe('joy')
+    expect(stepAt(cue, 1000)?.shot).toBe('winner')
+    expect(stepAt(cue, 1000 + JOY_MS + 1)?.shot).not.toBe('winner')
+    expect(stepAt(cue, 1000 + 60_000)).toBeNull()
+  })
+
+  it('nowe zdarzenie przerywa poprzednie, ale leżący leży dalej', () => {
+    const fallen = direct(EMPTY_SCENE, answering('Ala'), tv({ locked: ['Ala'] }), 0)
+    const next = direct(fallen, tv({ locked: ['Ala'] }), answering('Bob', ['Ala']), 300)
+    expect(next.cue?.event.kind).toBe('buzz')
+    expect(next.cue?.id).not.toBe(fallen.cue?.id)
+    expect(next.acts.ala).toEqual({ kind: 'fall', at: 0 })
+  })
+
+  it('cofnięcie podnosi gracza, a nowa piosenka podnosi wszystkich', () => {
+    const fallen = direct(EMPTY_SCENE, answering('Ala'), tv({ locked: ['Ala'] }), 0)
+    expect(direct(fallen, tv({ locked: ['Ala'] }), answering('Ala'), HIT_MS + 1).acts.ala?.kind).toBe('rise')
+    // Cofnięte, zanim rakieta doleciała: gracz po prostu stoi.
+    expect(direct(fallen, tv({ locked: ['Ala'] }), answering('Ala'), 500).acts).toEqual({})
+    const next = direct(fallen, tv({ locked: ['Ala'] }), tv({ songNumber: 4, phase: 'ready' }), 500)
+    expect(next).toEqual({ cue: null, acts: { ala: { kind: 'rise', at: 500 } } })
+  })
+
+  it('pominięcie od razu pokazuje koniec', () => {
+    const joy = skipTo(direct(EMPTY_SCENE, answering('Ala'), revealed('Ala'), 0), 100)
+    expect(stepAt(joy.cue, 100)).toBeNull()
+    expect(joy.acts).toEqual({})
+    const fallen = skipTo(direct(EMPTY_SCENE, answering('Ala'), tv({ locked: ['Ala'] }), 0), 100)
+    expect(100 - fallen.acts.ala!.at).toBeGreaterThan(HIT_MS)
+  })
+})
+
+describe('pozy', () => {
+  it('każda postać cieszy się inaczej', () => {
+    const poses = ACCESSORIES.map((kind) =>
+      JSON.stringify(actPose({ kind: 'joy', at: 0 }, 1700, kind, standing())),
+    )
+    expect(new Set(poses).size).toBe(ACCESSORIES.length)
+  })
+
+  it('animacje zaczynają się i kończą na zwykłej pozie, więc nic nie przeskakuje', () => {
+    for (const kind of ACCESSORIES) {
+      for (const ms of [0, JOY_MS - 1]) {
+        const pose = actPose({ kind: 'joy', at: 0 }, ms, kind, standing())!
+        expect(Math.hypot(...pose.move), `${kind} ${ms}`).toBeLessThan(0.1)
+        expect(Math.hypot(...pose.spin), `${kind} ${ms}`).toBeLessThan(0.1)
+      }
+    }
+    const up = actPose({ kind: 'rise', at: 0 }, RISE_MS - 1, 'mucha', standing())!
+    expect(Math.hypot(...up.move)).toBeLessThan(0.1)
+    expect(actPose({ kind: 'rise', at: 0 }, RISE_MS, 'mucha', standing())).toBeNull()
+  })
+})

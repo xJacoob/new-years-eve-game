@@ -3,19 +3,22 @@ import { Suspense, use, useEffect, useRef, useState, type ReactNode } from 'reac
 import { NeutralToneMapping, PMREMGenerator } from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { Balloons } from './Balloons.tsx'
-import { CameraRig, type ShotName } from './CameraRig.tsx'
+import { CameraRig } from './CameraRig.tsx'
 import { fontReady } from './canvas.ts'
 import { Clock } from './Clock.tsx'
 import type { ScreenContent } from './drawScreen.ts'
 import { Floor } from './Floor.tsx'
 import { Hall } from './Hall.tsx'
 import { Screen } from './Screen.tsx'
+import type { Shot } from './shots.ts'
 import { Sky } from './Sky.tsx'
 import { COLORS, type Quality } from './theme.ts'
 
 type Props = {
   quality: Quality
-  shot: ShotName
+  shot: Shot
+  /** Chwila wybuchu, przy którym trzęsie się kamera. */
+  shakeAt?: number
   screen: ScreenContent
   /** Postęp gry od 0 do 1, czyli wskazówki zegara. */
   progress: number
@@ -31,7 +34,8 @@ type Props = {
 const LINES: Record<Quality, number> = { high: 1080, low: 720 }
 
 /** Cała scena 3D na całe okno. */
-export function Stage({ quality, shot, screen, progress, children, onLost, onSlow }: Props) {
+export function Stage(props: Props) {
+  const { quality, shot, shakeAt = -Infinity, screen, progress, children, onLost, onSlow } = props
   const height = useWindowHeight()
   return (
     <Canvas
@@ -46,7 +50,7 @@ export function Stage({ quality, shot, screen, progress, children, onLost, onSlo
       <Suspense fallback={null}>
         <WhenFontReady>
           <Lights />
-          <CameraRig shot={shot} />
+          <CameraRig shot={shot} shakeAt={shakeAt} />
           <Sky quality={quality} />
           <Hall />
           <Floor quality={quality} />

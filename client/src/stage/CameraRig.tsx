@@ -1,49 +1,65 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
-import { MathUtils, type PerspectiveCamera, Vector3 } from 'three'
+import { MathUtils, type PerspectiveCamera } from 'three'
+import type { Shot } from './shots.ts'
 import { NO_REFLECTION } from './theme.ts'
-
-export type ShotName = 'game' | 'hall' | 'close'
-
-/** Ujęcia: skąd kamera patrzy, na co i jak szeroko. */
-const SHOTS: Record<ShotName, { from: Vector3; at: Vector3; fov: number }> = {
-  game: { from: new Vector3(0, 3, 7.2), at: new Vector3(0, 3.75, -6), fov: 42.5 },
-  hall: { from: new Vector3(0, 7.6, 17.5), at: new Vector3(0, 4.1, -3), fov: 52 },
-  close: { from: new Vector3(1.4, 2.6, -0.2), at: new Vector3(0, 2.1, -5.6), fov: 38 },
-}
 
 const WIDE = 16 / 9
 
-/** Prowadzi kamerę płynnie do wybranego ujęcia. Nowe ujęcie w każdej chwili przerywa poprzednie. */
-export function CameraRig({ shot }: { shot: ShotName }) {
+/** Wartość, która dogania cel łagodnie jak na sprężynie: rusza i zatrzymuje się miękko. */
+class Follower {
+  private value = NaN
+  private speed = 0
+  to(target: number, time: number, delta: number) {
+    if (Number.isNaN(this.value)) return (this.value = target)
+    const omega = 2 / time
+    const x = omega * delta
+    const decay = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x)
+    const change = this.value - target
+    const push = (this.speed + omega * change) * delta
+    this.speed = (this.speed - omega * push) * decay
+    return (this.value = target + (change + push) * decay)
+  }
+}
+
+/**
+ * Prowadzi kamerę do wybranego ujęcia. Nowe ujęcie w każdej chwili przerywa poprzednie.
+ * Kierunek trzymamy jako kąty, a nie punkt, dzięki czemu kamera potrafi się obrócić do tyłu.
+ */
+export function CameraRig({ shot, shakeAt }: { shot: Shot; shakeAt: number }) {
   const camera = useThree((state) => state.camera) as PerspectiveCamera
-  const at = useRef(new Vector3())
-  const fov = useRef(0)
+  const parts = useRef(Array.from({ length: 6 }, () => new Follower()))
 
   useEffect(() => {
     camera.layers.enable(NO_REFLECTION)
+    camera.rotation.order = 'YXZ' // najpierw obrót w bok, potem w górę i w dół
   }, [camera])
 
   useFrame(({ clock, size }, delta) => {
-    const target = SHOTS[shot]
-    if (fov.current === 0) {
-      camera.position.copy(target.from)
-      at.current.copy(target.at)
-      fov.current = target.fov
-    }
-    const step = 1 - Math.exp(-2.6 * Math.min(delta, 0.1))
-    camera.position.lerp(target.from, step)
-    at.current.lerp(target.at, step)
-    fov.current += (target.fov - fov.current) * step
+    const { from, at, fov, time } = shot
+    const [dx, dy, dz] = [at[0] - from[0], at[1] - from[1], at[2] - from[2]]
+    // 0 to patrzenie na scenę, a okolice 180 stopni to publiczność. Bez skoku między -180 a 180.
+    let yaw = Math.atan2(-dx, -dz)
+    if (dz > 0 && yaw < 0) yaw += 2 * Math.PI
+    const pitch = Math.atan2(dy, Math.hypot(dx, dz))
+
+    const step = Math.min(delta, 0.05)
+    const [x, y, z, turn, tilt, angle] = [...from, yaw, pitch, fov].map((target, i) =>
+      parts.current[i]!.to(target, time, step),
+    ) as [number, number, number, number, number, number]
 
     // Na węższym oknie patrzymy szerzej, żeby skrajni gracze nie wypadli z obrazu.
     const aspect = size.width / size.height
-    const half = Math.tan(MathUtils.degToRad(fov.current / 2)) * Math.max(1, WIDE / aspect)
+    const half = Math.tan(MathUtils.degToRad(angle / 2)) * Math.max(1, WIDE / aspect)
     camera.fov = MathUtils.radToDeg(Math.atan(half)) * 2
     camera.updateProjectionMatrix()
-    camera.lookAt(at.current)
+
+    const since = (performance.now() - shakeAt) / 1000
+    const shake = since > 0 && since < 1 ? 0.09 * Math.exp(-5 * since) : 0
+    const t = clock.elapsedTime
+    camera.position.set(x + shake * Math.sin(since * 70), y + shake * Math.cos(since * 83), z)
     // Ledwo widoczne kołysanie, żeby obraz żył.
-    camera.rotation.z += Math.sin(clock.elapsedTime * 0.25) * 0.002
+    camera.rotation.set(tilt, turn, Math.sin(t * 0.25) * 0.002)
   })
   return null
 }

@@ -87,10 +87,15 @@ export async function createApp({ dev, cacheName, stateFile, problems, songs }: 
   })
 
   // --- Panel ---
-  handleHost(host, game, () => {
-    save()
-    show()
-  })
+  handleHost(
+    host,
+    game,
+    () => {
+      save()
+      show()
+    },
+    () => tv.emit('skipAnimation'),
+  )
 
   // --- Zapis i pokazywanie zmian ---
   let shownSecond = 0

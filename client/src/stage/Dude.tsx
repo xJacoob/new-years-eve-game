@@ -1,9 +1,11 @@
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
-import { Color, type Group, MeshStandardMaterial } from 'three'
-import { Accessory, Hair } from './Accessories.tsx'
+import { Color, type Group, type Mesh, MeshBasicMaterial, MeshStandardMaterial } from 'three'
+import { Accessory, Ball, GEAR_CENTER, Hair, Moustache } from './Accessories.tsx'
 import { font, paint as paintCanvas, toTexture } from './canvas.ts'
+import { HIT_MS, type Act } from './director.ts'
 import type { Look } from './looks.ts'
+import { actPose, lostGear, sootOf, standing } from './poses.ts'
 import { COLORS } from './theme.ts'
 
 type Props = {
@@ -12,30 +14,46 @@ type Props = {
   dancing?: boolean
   /** Telefon rozłączony: ludzik śpi na stojąco. */
   asleep?: boolean
-  /** Zablokowany w tej piosence: traci kolory. */
-  grey?: boolean
+  /** Zablokowany w tej piosence: leży osmalony. */
+  locked?: boolean
   /** Odpowiada: ręka w górze. */
   raised?: boolean
+  /** Trwająca animacja, np. radość albo upadek. */
+  act?: Act
+  /** Kąt, pod którym patrzy na innego gracza. */
+  gaze?: number | null
   /** Przesuwa ruchy w czasie, żeby ludziki nie ruszały się jak jeden. */
   seed?: number
 }
 
 const BEAT = (Math.PI * 2 * 110) / 60 // 110 uderzeń na minutę
+const starMaterial = new MeshBasicMaterial({ color: '#ffd34d' })
+/** Zablokowany bez animacji, np. po odświeżeniu strony: od dawna leży. */
+const LONG_AGO: Act = { kind: 'fall', at: -60_000 }
 
 /** Ludzik z kul i kapsułek. Stoi w punkcie zero, przodem do kamery (w stronę +z). */
-export function Dude({ look, dancing, asleep, grey, raised, seed = 0 }: Props) {
-  const { color } = look
+export function Dude(props: Props) {
+  const { look, dancing, asleep, locked = false, raised, gaze = null, seed = 0 } = props
+  const { color, accessory } = look
+  const act = props.act ?? (locked ? LONG_AGO : undefined)
   const whole = useRef<Group>(null)
+  const body = useRef<Group>(null)
   const head = useRef<Group>(null)
   const eyes = useRef<Group>(null)
   const pupils = useRef<Group>(null)
+  const crosses = useRef<Group>(null)
+  const smile = useRef<Group>(null)
+  const gear = useRef<Group>(null)
+  const lost = useRef<Group>(null)
+  const stars = useRef<Group>(null)
   const snore = useRef<Group>(null)
   const arms = [useRef<Group>(null), useRef<Group>(null)]
-  /** 0: stoi, 1: tańczy. Zmienia się płynnie, żeby ruch nie przeskakiwał. */
+  /** Od 0 do 1: jak bardzo tańczy, śpi, trzyma rękę w górze i patrzy na kogoś. */
   const energy = useRef(0)
   const sleep = useRef(0)
   const lift = useRef(0)
-  const fade = useRef(0)
+  const glance = useRef(0)
+  const soot = useRef(0)
 
   const paints = useMemo(() => {
     const plain = (tint: string | Color, roughness = 0.55, metalness = 0) =>
@@ -54,72 +72,105 @@ export function Dude({ look, dancing, asleep, grey, raised, seed = 0 }: Props) {
       party: plain(new Color(color).offsetHSL(0.45, 0.1, 0), 0.4),
     }
   }, [color, look])
-  /** Kolory wyjściowe, do których ludzik wraca z szarości. */
-  const originals = useMemo(
+  /** Kolory wyjściowe i osmalone. */
+  const tones = useMemo(
     () =>
       Object.values(paints).map((material) => {
         const { r, g, b } = material.color
-        const light = 0.12 + 0.5 * (r * 0.3 + g * 0.59 + b * 0.11)
-        return { material, color: material.color.clone(), grey: new Color(light, light, light * 1.08) }
+        const light = 0.05 + 0.34 * (r * 0.3 + g * 0.59 + b * 0.11)
+        return { material, color: material.color.clone(), burnt: new Color(light, light, light * 1.08) }
       }),
     [paints],
   )
 
   useFrame(({ clock }, delta) => {
     const t = clock.elapsedTime + seed * 3.7
-    const step = Math.min(1, delta * 4)
-    energy.current += ((dancing ? 1 : 0) - energy.current) * step
-    sleep.current += ((asleep ? 1 : 0) - sleep.current) * step
-    lift.current += ((raised ? 1 : 0) - lift.current) * Math.min(1, delta * 8)
-    const e = energy.current
-    const nap = sleep.current
+    const follow = (ref: { current: number }, target: number, speed: number) =>
+      (ref.current += (target - ref.current) * Math.min(1, delta * speed))
+    const e = follow(energy, dancing ? 1 : 0, 4)
+    const nap = follow(sleep, asleep ? 1 : 0, 4)
+    const up = follow(lift, raised ? 1 : 0, 8)
+    const turned = follow(glance, gaze ?? 0, 6)
 
-    const target = grey ? 1 : 0
-    if (Math.abs(target - fade.current) > 0.001) {
-      fade.current += (target - fade.current) * step
-      for (const paint of originals) paint.material.color.lerpColors(paint.color, paint.grey, fade.current)
-    }
-
+    // 1. Zwykła poza: stoi, buja się, śpi albo się zgłasza.
     const beat = clock.elapsedTime * BEAT
     const bounce = Math.abs(Math.sin(beat / 2))
     const sway = Math.sin(beat / 2 + seed)
-
-    // Stojąc oddycha, w tańcu sprężynuje i się spłaszcza.
-    const breath = Math.sin(t * 2) * (0.012 + nap * 0.02)
-    const squash = 1 + breath * (1 - e) + (bounce - 0.5) * 0.1 * e
-    whole.current!.scale.set(1 / Math.sqrt(squash), squash, 1 / Math.sqrt(squash))
-    whole.current!.position.y = bounce * 0.07 * e
-    whole.current!.rotation.z = sway * 0.09 * e
-    whole.current!.position.x = sway * 0.06 * e
-
-    head.current!.rotation.z = Math.sin(t * 0.9) * 0.05 * (1 - e) - sway * 0.16 * e
-    head.current!.rotation.y = Math.sin(t * 0.5) * 0.22 * (1 - e * 0.6) * (1 - nap)
-    // Zablokowany spuszcza głowę, a śpiącemu całkiem opada.
-    head.current!.rotation.x = bounce * 0.1 * e + nap * 0.3 + fade.current * 0.14
-
-    // Mruga co kilka sekund, a wzrok od czasu do czasu ucieka w bok.
-    eyes.current!.scale.y = nap > 0.5 || (t * 0.31) % 1 > 0.965 ? 0.08 : 1
-    snore.current!.visible = nap > 0.5
-    snore.current!.position.y = 2.35 + ((t * 0.25) % 1) * 0.3
-    pupils.current!.position.x = Math.sin(t * 0.7) > 0.55 ? 0.035 : Math.sin(t * 0.7) < -0.7 ? -0.035 : 0
-
-    arms.forEach((arm, i) => {
-      const side = i ? 1 : -1
+    const usual = standing()
+    usual.squash = 1 + Math.sin(t * 2) * (0.012 + nap * 0.02) * (1 - e) + (bounce - 0.5) * 0.1 * e
+    usual.move = [sway * 0.06 * e, bounce * 0.07 * e, 0]
+    usual.spin = [0, turned * 0.35, sway * 0.09 * e]
+    usual.head = [
+      bounce * 0.1 * e + nap * 0.3,
+      turned * 0.75 + Math.sin(t * 0.5) * 0.22 * (1 - e * 0.6) * (1 - nap) * (gaze === null ? 1 : 0.2),
+      Math.sin(t * 0.9) * 0.05 * (1 - e) - sway * 0.16 * e,
+    ]
+    usual.arms.forEach((arm, i) => {
       const wave = Math.sin(beat / 2 + i * Math.PI + seed)
-      arm.current!.rotation.z = side * (0.42 + Math.sin(t * 1.3 + i) * 0.05 + e * (0.95 + wave * 0.45))
-      arm.current!.rotation.x = -0.25 - e * 0.5
-      if (i === 1) {
-        const up = lift.current
-        arm.current!.rotation.z += (2.5 + Math.sin(t * 9) * 0.14 - arm.current!.rotation.z) * up
-        arm.current!.rotation.x *= 1 - up
-        arm.current!.scale.y = 1 + up * 0.75 // wyciąga się jak w kreskówce, ponad głowę
-      }
+      arm.out = 0.42 + Math.sin(t * 1.3 + i) * 0.05 + e * (0.95 + wave * 0.45)
+      arm.forward = 0.25 + e * 0.5
     })
+    const hand = usual.arms[1]
+    hand.out += (2.5 + Math.sin(t * 9) * 0.14 - hand.out) * up
+    hand.forward *= 1 - up
+    hand.reach = 1 + up * 0.75 // wyciąga się jak w kreskówce, ponad głowę
+
+    // 2. Animacja ma pierwszeństwo.
+    const ms = act ? performance.now() - act.at : 0
+    const pose = (act && actPose(act, ms, accessory, usual)) ?? usual
+
+    // 3. Poza trafia na model.
+    const wide = pose.size / Math.sqrt(pose.squash)
+    whole.current!.position.set(...pose.move)
+    whole.current!.scale.set(wide, pose.size * pose.squash, wide)
+    body.current!.rotation.set(...pose.spin)
+    head.current!.rotation.set(...pose.head)
+    pose.arms.forEach(({ out, forward, reach }, i) => {
+      arms[i]!.current!.rotation.set(-forward, 0, (i ? 1 : -1) * out)
+      arms[i]!.current!.scale.y = reach
+    })
+    const [gearX, gearY, gearZ] = GEAR_CENTER[accessory]
+    const [moveX, moveY, moveZ] = pose.gear.move
+    gear.current!.position.set(gearX + moveX, gearY + moveY, gearZ + moveZ)
+    gear.current!.rotation.set(...pose.gear.turn)
+    gear.current!.scale.setScalar(pose.gear.size)
+
+    // 4. Osmalenie, leżenie i zgubiony dodatek.
+    const burnt = sootOf(act, ms, locked)
+    if (Math.abs(burnt - soot.current) > 0.001) {
+      soot.current = burnt
+      for (const tone of tones) tone.material.color.lerpColors(tone.color, tone.burnt, burnt)
+    }
+    const knockedOut = act?.kind === 'fall' && ms > HIT_MS
+    const flying = act ? lostGear(act, ms, seed % 2 ? 1 : -1) : null
+    gear.current!.visible = !flying
+    lost.current!.visible = !!flying
+    if (flying) {
+      lost.current!.position.set(...flying.move)
+      lost.current!.rotation.set(...flying.turn)
+    }
+    crosses.current!.visible = knockedOut
+    pupils.current!.visible = !knockedOut
+    stars.current!.visible = knockedOut && ms > HIT_MS + 1300
+    stars.current!.rotation.y = t * 2.6
+
+    // 5. Oczy i usta.
+    const blink = (nap > 0.5 && !act) || (!knockedOut && (t * 0.31) % 1 > 0.965)
+    eyes.current!.scale.set(pose.eyes, blink ? 0.08 : pose.eyes, 1)
+    pupils.current!.position.x =
+      gaze !== null ? turned * 0.05 : Math.sin(t * 0.7) > 0.55 ? 0.035 : Math.sin(t * 0.7) < -0.7 ? -0.035 : 0
+    smile.current!.scale.set(pose.mouth[0], pose.mouth[1], 1)
+    snore.current!.visible = nap > 0.5 && !act
+    snore.current!.position.y = 2.35 + ((t * 0.25) % 1) * 0.3
   })
 
   const { suit, skin, nose, white, dark, mouth, tongue, gold } = paints
   return (
+    <group>
     <group ref={whole}>
+    {/* Obroty wokół środka ciała, a nie stóp: inaczej salto wyglądałoby jak wahadło. */}
+    <group ref={body} position-y={1.2}>
+    <group position-y={-1.2}>
       {[-0.17, 0.17].map((x) => (
         <group key={x} position-x={x}>
           <mesh material={dark} position-y={0.28}>
@@ -186,6 +237,17 @@ export function Dude({ look, dancing, asleep, grey, raised, seed = 0 }: Props) {
                 <sphereGeometry args={[0.07, 14, 10]} />
               </mesh>
             </group>
+            <group ref={crosses} visible={false} position-z={0.11}>
+              {[-0.155, 0.155].map((x) => (
+                <group key={x} position-x={x}>
+                  {[-0.78, 0.78].map((turn) => (
+                    <mesh key={turn} material={dark} rotation-z={turn}>
+                      <boxGeometry args={[0.2, 0.045, 0.03]} />
+                    </mesh>
+                  ))}
+                </group>
+              ))}
+            </group>
           </group>
           {[-1, 1].map((side) => (
             <mesh
@@ -202,7 +264,7 @@ export function Dude({ look, dancing, asleep, grey, raised, seed = 0 }: Props) {
           </mesh>
 
           {/* Uśmiech: dolna połówka spłaszczonej kuli */}
-          <group position={[0, -0.13, 0.355]} rotation-x={0.28}>
+          <group ref={smile} position={[0, -0.13, 0.355]} rotation-x={0.28}>
             <mesh material={mouth} scale={[0.2, 0.17, 0.09]}>
               <sphereGeometry args={[1, 24, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2]} />
             </mesh>
@@ -218,9 +280,31 @@ export function Dude({ look, dancing, asleep, grey, raised, seed = 0 }: Props) {
           </group>
 
           {look.hair && <Hair style={look.hair.style} material={paints.hair} />}
-          <Accessory kind={look.accessory} paints={paints} />
+          {accessory === 'melonik' && <Moustache material={dark} />}
+          <group ref={gear}>
+            <Accessory kind={accessory} paints={paints} />
+          </group>
+          {/* Gwiazdki krążące nad ogłuszonym. Głowa jest odchylona, więc krążą przed czołem. */}
+          <group ref={stars} visible={false} position={[0, 0.5, -0.25]}>
+            {[0, 1, 2, 3].map((i) => (
+              <Ball
+                key={i}
+                material={starMaterial}
+                position={[Math.sin((i * Math.PI) / 2) * 0.52, 0, Math.cos((i * Math.PI) / 2) * 0.52]}
+                radius={0.06}
+              />
+            ))}
+          </group>
         </group>
       </group>
+    </group>
+    </group>
+    </group>
+
+      <group ref={lost} visible={false}>
+        <Accessory kind={accessory} paints={paints} />
+      </group>
+      {act?.kind === 'fall' && act !== LONG_AGO && <Smoke since={act.at + HIT_MS} />}
 
       <group ref={snore} position={[0.42, 2.35, 0.2]} visible={false}>
         <Snore />
@@ -248,5 +332,34 @@ function Snore() {
       <planeGeometry args={[0.5, 0.33]} />
       <meshBasicMaterial map={texture} transparent depthWrite={false} />
     </mesh>
+  )
+}
+
+const PUFFS = Array.from({ length: 9 }, (_, i) => ({ angle: i * 2.4, delay: i * 70, size: 0.3 + (i % 3) * 0.12 }))
+
+/** Kłęby dymu w miejscu wybuchu. Rosną, unoszą się i znikają. */
+function Smoke({ since }: { since: number }) {
+  const group = useRef<Group>(null)
+  useFrame(() => {
+    group.current!.children.forEach((puff, i) => {
+      const { angle, delay, size } = PUFFS[i]!
+      const age = (performance.now() - since - delay) / 1500
+      puff.visible = age > 0 && age < 1
+      if (!puff.visible) return
+      const spread = 0.25 + age * 0.75
+      puff.position.set(Math.cos(angle) * spread, 1.5 + age * 1.3 + Math.sin(i) * 0.2, 0.2 + Math.sin(angle) * spread * 0.5)
+      puff.scale.setScalar(size * (0.6 + age * 1.5))
+      ;((puff as Mesh).material as MeshBasicMaterial).opacity = 0.6 * (1 - age) ** 1.5
+    })
+  })
+  return (
+    <group ref={group}>
+      {PUFFS.map((puff) => (
+        <mesh key={puff.angle}>
+          <sphereGeometry args={[1, 14, 10]} />
+          <meshBasicMaterial color="#3a3d4a" transparent depthWrite={false} />
+        </mesh>
+      ))}
+    </group>
   )
 }

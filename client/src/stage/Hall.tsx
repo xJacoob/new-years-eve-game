@@ -323,15 +323,7 @@ function Spotlights() {
             {/* Obrót wokół lampy, więc stożek zaczyna się w punkcie zero i idzie w dół. */}
             <mesh position-y={-5.4} layers={NO_REFLECTION}>
               <cylinderGeometry args={[0.1, 1.5, 10.6, 32, 1, true]} />
-              <shaderMaterial
-                transparent
-                depthWrite={false}
-                blending={AdditiveBlending}
-                side={DoubleSide}
-                uniforms={{ color: { value: new Color(color) } }}
-                vertexShader={BEAM_VERTEX}
-                fragmentShader={BEAM_FRAGMENT}
-              />
+              <BeamMaterial color={color} />
             </mesh>
             <mesh>
               <cylinderGeometry args={[0.16, 0.24, 0.5, 16]} />
@@ -341,6 +333,25 @@ function Spotlights() {
         </group>
       ))}
     </group>
+  )
+}
+
+/** Smuga światła na stożku. Siłę można zmieniać w `uniforms.strength`. */
+export function BeamMaterial({ color }: { color: string }) {
+  const uniforms = useMemo(
+    () => ({ color: { value: new Color(color) }, strength: { value: 0.22 } }),
+    [color],
+  )
+  return (
+    <shaderMaterial
+      transparent
+      depthWrite={false}
+      blending={AdditiveBlending}
+      side={DoubleSide}
+      uniforms={uniforms}
+      vertexShader={BEAM_VERTEX}
+      fragmentShader={BEAM_FRAGMENT}
+    />
   )
 }
 
@@ -356,11 +367,12 @@ const BEAM_VERTEX = /* glsl */ `
 
 const BEAM_FRAGMENT = /* glsl */ `
   uniform vec3 color;
+  uniform float strength;
   varying float along;
   varying float facing;
   void main() {
     // Jasno przy lampie, a na brzegach stożka miękko do zera.
-    gl_FragColor = vec4(color, pow(facing, 2.5) * pow(along, 1.6) * 0.22);
+    gl_FragColor = vec4(color, pow(facing, 2.5) * pow(along, 1.6) * strength);
   }`
 
 function drawWoodPanel(ctx: CanvasRenderingContext2D, w: number, h: number) {

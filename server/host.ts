@@ -10,6 +10,7 @@ export function handleHost(
   hosts: Namespace<HostRequests, HostEvents>,
   game: Game,
   onChange: () => void,
+  onSkipAnimation: () => void,
 ) {
   let active: Socket<HostRequests, HostEvents> | null = null
 
@@ -44,6 +45,10 @@ export function handleHost(
     socket.on('newGame', (keepPlayers) => act(() => game.reset(keepPlayers === true)))
 
     socket.on('setTvQuality', (quality) => act(() => game.setTvQuality(quality)))
+
+    socket.on('skipAnimation', () => {
+      if (socket === active) onSkipAnimation()
+    })
 
     socket.on('getSongs', (reply) => {
       if (typeof reply !== 'function') return

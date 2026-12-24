@@ -340,6 +340,9 @@ function GamePanel(props: {
             )
           }
         />
+        <Button disabled={!connected} onClick={() => socket.emit('skipAnimation')}>
+          Pomiń animację
+        </Button>
         <fieldset disabled={!connected} className="flex flex-wrap items-center gap-2">
           <legend className="mb-2 text-xl font-bold">Jakość obrazu na telewizorze</legend>
           {QUALITIES.map(([quality, label]) => (

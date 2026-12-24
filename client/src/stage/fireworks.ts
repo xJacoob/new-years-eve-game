@@ -98,6 +98,7 @@ export function createFireworks(bursts: number, sparks: number) {
       uniforms.color.value[next]!.set(color)
       next = (next + 1) % bursts
     },
+    clear: () => start.fill(-100),
     update(delta: number, renderer: WebGLRenderer) {
       uniforms.time.value += Math.min(delta, 0.1)
       uniforms.height.value = renderer.getDrawingBufferSize(size).y

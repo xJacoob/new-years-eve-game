@@ -159,14 +159,27 @@ function drawRanking(ctx: CanvasRenderingContext2D, { left, right, players }: Co
   fitFont(ctx, right, 770, 80, 900)
   ctx.fillText(right, w - LEFT, 112)
 
+  // Pełna tablica to 3 kolumny po 3 wiersze. Gdy graczy jest mniej, całość stoi na środku.
   const rows = Math.max(3, Math.ceil(players.length / 3))
+  const columns = Math.max(1, Math.ceil(players.length / rows))
+  // Kolumny możliwie równe: czterech graczy to 2 i 2, a nie 3 i 1.
+  const short = Math.floor(players.length / columns)
+  const longer = players.length % columns
+  const used = short + (longer ? 1 : 0)
   const gap = 18
-  const width = (w - 2 * 70 - 2 * gap) / 3
-  const height = (SCREEN_HEIGHT - 150 - 48 - (rows - 1) * gap) / rows
+  const third = (w - 2 * 70 - 2 * gap) / 3
+  const width = columns === 1 ? 960 : columns === 2 ? 780 : third
+  const area = SCREEN_HEIGHT - 150 - 48
+  const height = (area - (rows - 1) * gap) / rows
   const size = height * 0.82
+  const left0 = (w - columns * width - (columns - 1) * gap) / 2
+  const top0 = 146 + (area - used * height - (used - 1) * gap) / 2
   players.forEach((player, i) => {
-    const x = 70 + Math.floor(i / rows) * (width + gap)
-    const y = 146 + (i % rows) * (height + gap)
+    const inLonger = longer * used
+    const column = i < inLonger ? Math.floor(i / used) : longer + Math.floor((i - inLonger) / short)
+    const row = i < inLonger ? i % used : (i - inLonger) % short
+    const x = left0 + column * (width + gap)
+    const y = top0 + row * (height + gap)
     const first = player.place === 1
     ctx.fillStyle = first ? COLORS.gold : 'rgba(4, 8, 40, 0.62)'
     panel(ctx, x, y, width, height, 24)

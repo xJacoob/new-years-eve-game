@@ -1,26 +1,7 @@
-import { useEffect, useState } from 'react'
 import type { TvState } from '../../../shared/types.ts'
 import type { ScreenContent } from './drawScreen.ts'
 
-/** Tyle widać samą odpowiedź, zanim obok pojawi się ranking. */
-const ANSWER_MS = 6000
-
 /** Co ma być na dużym ekranie w danej chwili gry. */
-export function useScreenContent(state: TvState | null): ScreenContent {
-  const revealed = state?.answer ? state.songNumber : null
-  // Po odświeżeniu strony w trakcie odpowiedzi od razu pokazujemy ranking.
-  const [ranked, setRanked] = useState(revealed)
-  useEffect(() => {
-    if (revealed === null) {
-      setRanked(null)
-      return
-    }
-    const timer = setTimeout(() => setRanked(revealed), ANSWER_MS)
-    return () => clearTimeout(timer)
-  }, [revealed])
-  return screenContent(state, revealed !== null && ranked === revealed)
-}
-
 export function screenContent(state: TvState | null, showRanking: boolean): ScreenContent {
   if (!state) return { kind: 'title', title: 'Jaka to piosenka?', note: 'Zaraz zaczynamy' }
   const { answer, players } = state

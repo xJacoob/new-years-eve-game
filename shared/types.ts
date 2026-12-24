@@ -143,6 +143,7 @@ export type PhoneRequests = {
 export type TvEvents = {
   join: (info: JoinInfo) => void
   state: (state: TvState) => void
+  skipAnimation: () => void
 }
 
 /** Serwer → panel prowadzącego. */
@@ -174,5 +175,7 @@ export type HostRequests = {
   removePlayer: (playerId: string) => void
   newGame: (keepPlayers: boolean) => void
   setTvQuality: (quality: TvQuality) => void
+  /** Telewizor od razu przechodzi do końca trwającej animacji. */
+  skipAnimation: () => void
   getSongs: (reply: (songs: SongToCheck[]) => void) => void
 }

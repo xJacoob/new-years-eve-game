@@ -25,7 +25,7 @@ export function Screen({ content }: { content: ScreenContent }) {
 
   return (
     <mesh geometry={surface}>
-      <meshBasicMaterial map={texture} alphaTest={0.5} toneMapped={false} />
+      <meshBasicMaterial map={texture} alphaTest={0.5} />
     </mesh>
   )
 }

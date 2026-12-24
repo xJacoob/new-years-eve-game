@@ -1,20 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Phase, PublicPlayer, TvState } from '../../../shared/types.ts'
-import type { ShotName } from '../stage/CameraRig.tsx'
+import type { ShotName } from '../stage/director.ts'
 import { Show } from '../stage/Show.tsx'
 
 const SHOTS: [ShotName | undefined, string][] = [
   [undefined, 'Kamera sama'],
-  ['close', 'Z bliska'],
+  ['player', 'Z bliska'],
+  ['winner', 'Zwycięzca'],
   ['hall', 'Cała sala'],
-]
-const PHASES: [Phase, string][] = [
-  ['lobby', 'Poczekalnia'],
-  ['ready', 'Przed startem'],
-  ['playing', 'Muzyka gra'],
-  ['answering', 'Odpowiada'],
-  ['revealed', 'Odpowiedź'],
-  ['podium', 'Koniec gry'],
 ]
 const SHORT = ['Grażyna', 'Bartek', 'Ola', 'Krzysztof', 'Zuza', 'Michał', 'Ania', 'Wujek Staszek', 'Kuba']
 const LONG = [
@@ -29,88 +22,122 @@ const LONG = [
   'WWWWWWWWWWWWWWWWWWWW',
 ]
 const SCORES = [1240, 3960, 0, 12480, 1240, 880, -200, 5200, 2080]
+const SONGS = 40
+
+/** Zmyślona gra. Przyciski robią z nią to samo, co panel z prawdziwą. */
+type Fake = {
+  phase: Phase
+  /** Gracz, którego dotyczą przyciski. */
+  chosen: number
+  locked: number[]
+  winner: number | null
+  song: number
+  seconds: number
+  musicOn: boolean
+}
+const START: Fake = { phase: 'ready', chosen: 3, locked: [], winner: null, song: 7, seconds: 0, musicOn: false }
 
 /** Podgląd sceny na zmyślonych danych. Nie łączy się z grą, więc niczego w niej nie zepsuje. */
 export function Preview() {
+  const [game, setGame] = useState(START)
   const [shot, setShot] = useState<ShotName>()
-  const [phase, setPhase] = useState<Phase>('ready')
   const [count, setCount] = useState(9)
-  const [seconds, setSeconds] = useState(0)
-  const [song, setSong] = useState(7)
   const [longNames, setLongNames] = useState(false)
-  const [locked, setLocked] = useState(false)
   const [offline, setOffline] = useState(false)
   const [low, setLow] = useState(false)
+  const [skips, setSkips] = useState(0)
+  const change = (part: Partial<Fake>) => setGame((old) => ({ ...old, ...part }))
+  const { phase, chosen, locked, winner, song, seconds, musicOn } = game
+  const names = Array.from({ length: count }, (_, i) => (longNames ? LONG : SHORT)[i] ?? `Gracz ${i + 1}`)
 
   useEffect(() => {
     if (phase !== 'playing') return
-    const timer = setInterval(() => setSeconds((s) => s + 1), 1000)
+    const timer = setInterval(() => setGame((old) => ({ ...old, seconds: old.seconds + 1 })), 1000)
     return () => clearInterval(timer)
   }, [phase])
 
+  const points = Math.max(100, 1000 - 40 * seconds)
   const state = useMemo((): TvState => {
-    const names = longNames ? LONG : SHORT
-    const people = Array.from({ length: count }, (_, i) => ({
+    const people = names.map((name, i) => ({
       id: String(i),
-      name: names[i] ?? `Gracz ${i + 1}`,
-      score: SCORES[i] ?? i * 40,
+      name,
+      score: (SCORES[i] ?? i * 40) + (phase === 'revealed' && winner === i ? points : 0),
       seat: i,
       connected: !(offline && i === 5),
-      locked: locked && (i === 2 || i === 7) && phase !== 'lobby',
+      locked: locked.includes(i),
     }))
     const players: PublicPlayer[] = people
       .map((player) => ({ ...player, place: people.filter((other) => other.score > player.score).length + 1 }))
       .sort((a, b) => b.score - a.score)
-    const points = Math.max(100, 1000 - 40 * seconds)
-    const chosen = names[Math.min(3, count - 1)] ?? null
     return {
       phase,
       songNumber: song,
-      songCount: 40,
+      songCount: SONGS,
       points,
       seconds,
       running: phase === 'playing',
-      musicOn: phase === 'playing' || phase === 'revealed',
-      answering: phase === 'answering' ? chosen : null,
+      musicOn,
+      answering: phase === 'answering' ? (names[chosen] ?? null) : null,
       answer:
         phase === 'revealed'
-          ? { title: 'Zmyślony przebój na podgląd', artist: 'Zespół Testowy', cover: COVER, winner: chosen, points }
+          ? {
+              title: 'Zmyślony przebój na podgląd',
+              artist: 'Zespół Testowy',
+              cover: COVER,
+              winner: winner === null ? null : (names[winner] ?? null),
+              points: winner === null ? 0 : points,
+            }
           : null,
       players,
       quality: low ? 'low' : 'high',
     }
-  }, [phase, count, seconds, song, longNames, locked, offline, low])
+  }, [game, count, longNames, offline, low])
+
+  /** Zdarzenia z gry. "Dobrze" i "Źle" wymagają zgłoszenia, więc podgląd dodaje je sam. */
+  const buzz = () => change({ phase: 'answering', winner: null, locked: locked.filter((i) => i !== chosen) })
+  const judge = (part: Partial<Fake>) => {
+    buzz()
+    setTimeout(() => change(part), 60)
+  }
+  const nextSong = () => change({ ...START, song: (song % SONGS) + 1, chosen })
 
   return (
     <main className="relative">
-      <Show state={state} join={null} connected shot={shot} />
-      <nav className="absolute inset-x-3 bottom-3 flex flex-wrap items-center gap-1.5 rounded-lg bg-slate-950/80 p-2 text-sm">
-        {PHASES.map(([name, label]) => (
-          <Choice key={name} on={phase === name} onClick={() => setPhase(name)}>
-            {label}
-          </Choice>
-        ))}
-        <span className="mx-1 text-slate-500">|</span>
+      <Show state={state} join={null} connected shot={shot} skips={skips} />
+      <nav className="absolute inset-x-3 top-3 flex flex-wrap items-center gap-1.5 rounded-lg bg-slate-950/70 p-2 text-sm opacity-90">
+        <Choice onClick={() => change({ chosen: (chosen + 1) % Math.max(1, count) })}>
+          {`Gracz: ${names[chosen] ?? '–'} ▸`}
+        </Choice>
+        <Choice onClick={buzz}>Zgłoszenie</Choice>
+        <Choice onClick={() => judge({ phase: 'revealed', winner: chosen, musicOn: true })}>Dobrze</Choice>
+        <Choice onClick={() => judge({ phase: 'playing', locked: [...new Set([...locked, chosen])], musicOn: true })}>
+          Źle
+        </Choice>
+        <Choice onClick={buzz}>Cofnij</Choice>
+        <Choice onClick={() => change({ phase: 'revealed', winner: null, musicOn: true })}>Nikt nie zgadł</Choice>
+        <Choice onClick={() => setSkips(skips + 1)}>Pomiń animację</Choice>
+        <Divider />
+        <Choice onClick={() => change({ ...START, phase: 'lobby', chosen })}>Poczekalnia</Choice>
+        <Choice on={phase === 'playing'} onClick={() => change({ phase: 'playing', winner: null, musicOn: true })}>
+          Muzyka gra
+        </Choice>
+        <Choice onClick={nextSong}>Następna piosenka</Choice>
+        <Choice onClick={() => change({ phase: 'podium', musicOn: false })}>Koniec gry</Choice>
+        <Divider />
         {SHOTS.map(([name, label]) => (
           <Choice key={label} on={shot === name} onClick={() => setShot(name)}>
             {label}
           </Choice>
         ))}
-        <span className="mx-1 text-slate-500">|</span>
+        <Divider />
         <Choice onClick={() => setCount(Math.max(0, count - 1))}>− gracz</Choice>
         <Choice onClick={() => setCount(Math.min(12, count + 1))}>+ gracz</Choice>
         <Choice on={longNames} onClick={() => setLongNames(!longNames)}>
           Długie imiona
         </Choice>
-        <Choice on={locked} onClick={() => setLocked(!locked)}>
-          Zablokowani
-        </Choice>
         <Choice on={offline} onClick={() => setOffline(!offline)}>
           Rozłączony
         </Choice>
-        <span className="mx-1 text-slate-500">|</span>
-        <Choice onClick={() => setSeconds(0)}>1000 pkt</Choice>
-        <Choice onClick={() => setSong((song % 40) + 1)}>Następna piosenka</Choice>
         <Choice on={low} onClick={() => setLow(!low)}>
           Niska jakość
         </Choice>
@@ -124,6 +151,8 @@ export function Preview() {
 const COVER = `data:image/svg+xml,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360"><rect width="480" height="360" fill="#7a1f5c"/><circle cx="240" cy="180" r="110" fill="#111"/><circle cx="240" cy="180" r="38" fill="#e9a92f"/></svg>',
 )}`
+
+const Divider = () => <span className="mx-1 text-slate-500">|</span>
 
 function Choice({ on, ...props }: { on?: boolean; onClick: () => void; children: string | string[] }) {
   return (
