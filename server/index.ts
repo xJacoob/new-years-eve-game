@@ -1,3 +1,4 @@
+import path from 'node:path'
 import QRCode from 'qrcode'
 import { songs as songList } from '../songs.ts'
 import { createApp } from './app.ts'
@@ -6,6 +7,7 @@ import { checkSongs } from './songs.ts'
 
 const PORT = Number(process.env.PORT) || 3000
 const dev = process.env.NODE_ENV !== 'production'
+const stateFile = path.resolve(process.env.STATE_FILE || 'data/state.json')
 
 // Sprawdzamy to na samym początku, żeby druga kopia gry nie ruszyła plików pierwszej.
 if (!(await isPortFree(PORT))) {
@@ -14,7 +16,7 @@ if (!(await isPortFree(PORT))) {
 }
 
 const { songs, problems } = checkSongs(songList)
-const app = await createApp({ dev, cacheName: `gra-${PORT}`, problems, songCount: songs.length })
+const app = await createApp({ dev, cacheName: `gra-${PORT}`, stateFile, problems, songCount: songs.length })
 
 app.http.on('error', (error) => {
   console.error(error)

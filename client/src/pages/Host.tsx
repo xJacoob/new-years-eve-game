@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import type { HostEvents } from '../../../shared/types.ts'
+import type { HostEvents, PublicPlayer } from '../../../shared/types.ts'
 import { ConnectionBadge } from '../ConnectionBadge.tsx'
+import { PlayerList } from '../PlayerList.tsx'
 import { useSocket } from '../useSocket.ts'
 
 type Summary = Parameters<HostEvents['songs']>[0]
@@ -8,10 +9,15 @@ type Summary = Parameters<HostEvents['songs']>[0]
 export function Host() {
   const { socket, connected } = useSocket<HostEvents>('/host')
   const [summary, setSummary] = useState<Summary | null>(null)
+  const [players, setPlayers] = useState<PublicPlayer[]>([])
 
   useEffect(() => {
     socket.on('songs', setSummary)
-    return () => void socket.off('songs', setSummary)
+    socket.on('players', setPlayers)
+    return () => {
+      socket.off('songs', setSummary)
+      socket.off('players', setPlayers)
+    }
   }, [socket])
 
   return (
@@ -29,6 +35,10 @@ export function Host() {
           </ul>
         </section>
       )}
+      <section className="flex flex-col gap-2">
+        <h2 className="text-xl font-bold">Gracze ({players.length})</h2>
+        <PlayerList players={players} />
+      </section>
     </main>
   )
 }

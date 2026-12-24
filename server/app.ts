@@ -3,8 +3,11 @@ import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import express from 'express'
 import { Server, type Namespace } from 'socket.io'
-import type { HostEvents, JoinInfo, TvEvents } from '../shared/types.ts'
+import type { HostEvents, JoinInfo, PhoneEvents, PhoneRequests, TvEvents } from '../shared/types.ts'
 import { isThisMac } from './network.ts'
+import { handlePhones } from './players.ts'
+import { loadGame, saveGame } from './storage.ts'
+import { publicPlayers } from './views.ts'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -23,15 +26,20 @@ type Options = {
    * kasują sobie pliki, a wtedy przeglądarka dostaje pustą stronę (błąd 504).
    */
   cacheName: string
+  /** Plik, w którym zapisujemy graczy i punkty. */
+  stateFile: string
   problems: string[]
   songCount: number
 }
 
 /** Składa w całość stronę i Socket.IO na jednym serwerze HTTP. */
-export async function createApp({ dev, cacheName, problems, songCount }: Options) {
+export async function createApp({ dev, cacheName, stateFile, problems, songCount }: Options) {
   const app = express()
   const http = createServer(app)
-  const io = new Server(http)
+  // Serwer co 5 s sprawdza, czy ekran żyje, i czeka 4 s na odpowiedź. Zgaszony telefon
+  // jest więc oznaczony jako rozłączony najpóźniej po 9 s.
+  const io = new Server(http, { pingInterval: 5000, pingTimeout: 4000 })
+  const state = loadGame(stateFile)
 
   // --- Blokada panelu prowadzącego ---
   // Strona /host to pierwsza bramka. Ważniejsza jest druga, przy Socket.IO niżej,
@@ -53,6 +61,7 @@ export async function createApp({ dev, cacheName, problems, songCount }: Options
   })
   host.on('connection', (socket) => {
     socket.emit('songs', { count: songCount, problems })
+    socket.emit('players', currentPlayers())
   })
 
   // --- Telewizor ---
@@ -60,7 +69,17 @@ export async function createApp({ dev, cacheName, problems, songCount }: Options
   let joinInfo: JoinInfo | null = null
   tv.on('connection', (socket) => {
     if (joinInfo) socket.emit('join', joinInfo)
+    socket.emit('players', currentPlayers())
   })
+
+  // --- Telefony ---
+  const phones = io.of('/') as Namespace<PhoneRequests, PhoneEvents>
+  const { isConnected } = handlePhones(phones, state, (save) => {
+    if (save) saveGame(stateFile, state)
+    tv.emit('players', currentPlayers())
+    host.emit('players', currentPlayers())
+  })
+  const currentPlayers = () => publicPlayers(state, isConnected)
 
   // --- Strona ---
   let closePages = async () => {}

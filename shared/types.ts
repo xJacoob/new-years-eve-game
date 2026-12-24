@@ -16,12 +16,37 @@ export type JoinInfo = {
   qr: string
 }
 
-/** Wiadomości, które serwer wysyła do telewizora. */
-export type TvEvents = {
-  join: (info: JoinInfo) => void
+/** Gracz w wersji, którą mogą zobaczyć wszyscy. */
+export type PublicPlayer = {
+  id: string
+  name: string
+  score: number
+  connected: boolean
 }
 
-/** Wiadomości, które serwer wysyła do panelu prowadzącego. */
+/** Gracz widziany na jego własnym telefonie. */
+export type Me = { id: string; name: string; score: number }
+
+export type JoinReply = { ok: true; token: string } | { ok: false; error: string }
+
+/** Serwer → telefon. `me` to null, gdy serwer nie zna tego telefonu. */
+export type PhoneEvents = {
+  me: (me: Me | null) => void
+}
+
+/** Telefon → serwer. */
+export type PhoneRequests = {
+  join: (name: string, reply: (result: JoinReply) => void) => void
+}
+
+/** Serwer → telewizor. */
+export type TvEvents = {
+  join: (info: JoinInfo) => void
+  players: (players: PublicPlayer[]) => void
+}
+
+/** Serwer → panel prowadzącego. */
 export type HostEvents = {
   songs: (summary: { count: number; problems: string[] }) => void
+  players: (players: PublicPlayer[]) => void
 }
