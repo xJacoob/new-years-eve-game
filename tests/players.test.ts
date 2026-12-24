@@ -2,7 +2,7 @@ import type { AddressInfo } from 'node:net'
 import { io, type Socket } from 'socket.io-client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../server/app.ts'
-import type { JoinReply, Me, PublicPlayer } from '../shared/types.ts'
+import type { JoinReply, PhoneState, PublicPlayer } from '../shared/types.ts'
 import { temporaryStateFile } from './helpers.ts'
 
 let app: Awaited<ReturnType<typeof createApp>>
@@ -25,7 +25,7 @@ function connect(channel: string, auth = {}) {
 /** Udaje telefon i czeka, aż serwer powie, czy go zna. */
 async function phone(token?: string) {
   const socket = connect('/', { token })
-  const me = await new Promise<Me | null>((resolve) => socket.once('me', resolve))
+  const me = await new Promise<PhoneState | null>((resolve) => socket.once('state', resolve))
   return { socket, me, join: (name: string): Promise<JoinReply> => socket.emitWithAck('join', name) }
 }
 

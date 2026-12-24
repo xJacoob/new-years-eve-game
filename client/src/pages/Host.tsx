@@ -23,15 +23,19 @@ export function Host() {
   const music = useMusic({
     song: state?.song ?? null,
     // Bez serwera nikt nie może się zgłosić, więc muzyka też staje.
-    phase: connected ? state?.phase : 'paused',
+    musicOn: connected && !!state?.musicOn,
+    mayPlay: connected && !!state && !['lobby', 'answering'].includes(state.phase),
     onPlay: () => socket.emit('play'),
     onPause: () => socket.emit('pause'),
     // volatile: meldunku, który nie mógł wyjść od razu, nie wysyłamy z opóźnieniem.
     onReport: (report) => socket.volatile.emit('report', report),
   })
 
-  const playing = state?.phase === 'playing'
+  const playing = !!state?.musicOn
   const inLobby = !state || state.phase === 'lobby'
+  const answering = state?.phase === 'answering'
+  const everyoneLocked =
+    state?.phase === 'playing' && state.players.length > 0 && state.players.every((p) => p.locked)
 
   return (
     <main className="mx-auto flex max-w-6xl flex-col gap-4 p-6">
@@ -117,7 +121,7 @@ export function Host() {
             <div className="flex flex-wrap gap-2">
               <Button
                 primary
-                disabled={!connected || !music.ready}
+                disabled={!connected || !music.ready || answering}
                 onClick={() => {
                   if (!playing) music.playNow()
                   socket.emit(playing ? 'pause' : 'play')
@@ -137,6 +141,50 @@ export function Host() {
               ))}
             </div>
           )}
+
+          {!inLobby && (
+            <div className="flex flex-col gap-3 rounded-lg bg-slate-800 p-4">
+              <p className="text-2xl font-bold" aria-live="polite">
+                {describe(state)}
+              </p>
+              {everyoneLocked && (
+                <p className="text-amber-400">Wszyscy są zablokowani. Możesz pokazać odpowiedź.</p>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  primary
+                  disabled={!connected || !answering}
+                  onClick={() => {
+                    music.playNow()
+                    socket.emit('correct')
+                  }}
+                >
+                  Dobrze
+                </Button>
+                <Button
+                  danger
+                  disabled={!connected || !answering}
+                  onClick={() => {
+                    music.playNow()
+                    socket.emit('wrong')
+                  }}
+                >
+                  Źle
+                </Button>
+                <Button
+                  disabled={!connected || !['playing', 'paused'].includes(state.phase)}
+                  onClick={() => socket.emit('reveal')}
+                >
+                  Pokaż odpowiedź
+                </Button>
+                <Button disabled={!connected || !state.undo} onClick={() => socket.emit('undo')}>
+                  Cofnij ostatnią decyzję
+                  {state.undo &&
+                    ` (${state.undo.kind === 'correct' ? 'Dobrze' : 'Źle'}: ${state.undo.name})`}
+                </Button>
+              </div>
+            </div>
+          )}
         </section>
 
         <aside className="flex min-w-0 flex-col gap-4">
@@ -149,23 +197,63 @@ export function Host() {
             </div>
           )}
           <h2 className="text-xl font-bold">Gracze ({state?.players.length ?? 0})</h2>
-          <PlayerList players={state?.players ?? []} />
+          {!inLobby && (
+            <p className="text-slate-300">
+              Komuś nie działa telefon? Gdy muzyka gra, kliknij przy nim „Odpowiada”.
+            </p>
+          )}
+          <PlayerList
+            players={state?.players ?? []}
+            answering={state?.answering}
+            action={
+              inLobby
+                ? undefined
+                : (player) => (
+                    <button
+                      type="button"
+                      disabled={!connected || !state.running || player.locked}
+                      onClick={() => socket.emit('pick', player.id)}
+                      className="shrink-0 rounded bg-slate-600 px-3 py-1 text-base font-bold disabled:opacity-40"
+                    >
+                      Odpowiada
+                    </button>
+                  )
+            }
+          />
         </aside>
       </div>
     </main>
   )
 }
 
+function describe({ phase, answering, points, answer, running }: HostState) {
+  switch (phase) {
+    case 'ready':
+      return 'Piosenka czeka na start'
+    case 'paused':
+      return 'Pauza'
+    case 'answering':
+      return `Odpowiada ${answering}. Gra o ${points} pkt`
+    case 'revealed':
+      return answer?.winner
+        ? `Dobra odpowiedź. ${answer.winner}: +${answer.points} pkt`
+        : 'Odpowiedź odsłonięta, nikt nie dostał punktów'
+    default:
+      return running ? 'Muzyka gra, czekamy na zgłoszenie' : 'Wczytywanie muzyki…'
+  }
+}
+
 function Button({
   primary,
+  danger,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { primary?: boolean }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { primary?: boolean; danger?: boolean }) {
   return (
     <button
       type="button"
       {...props}
       className={`min-w-20 rounded-lg px-5 py-3 text-lg font-bold disabled:opacity-40 ${
-        primary ? 'bg-emerald-600' : 'bg-slate-700'
+        primary ? 'bg-emerald-600' : danger ? 'bg-red-700' : 'bg-slate-600'
       }`}
     />
   )

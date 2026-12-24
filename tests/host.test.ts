@@ -3,7 +3,7 @@ import { io, type Socket } from 'socket.io-client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createApp } from '../server/app.ts'
 import { checkSongs } from '../server/songs.ts'
-import type { HostState, TvState } from '../shared/types.ts'
+import type { HostState, PhoneState, TvState } from '../shared/types.ts'
 import { songs as songList } from '../songs.ts'
 import { temporaryStateFile } from './helpers.ts'
 
@@ -69,6 +69,35 @@ it('steruje tylko ostatnio otwarty panel', async () => {
   await vi.waitFor(() => expect(second.state?.phase).toBe('ready'))
 })
 
+it('z 9 zgłoszeń naraz wygrywa dokładnie jedno', async () => {
+  const tv = open<TvState>('/tv')
+  const host = open<HostState>('/host')
+  const phones = await Promise.all(
+    Array.from({ length: 9 }, async (_, i) => {
+      const phone = open<PhoneState>('/')
+      await phone.socket.emitWithAck('join', `Gracz ${i + 1}`)
+      return phone
+    }),
+  )
+  phones[0]!.socket.emit('buzz', 1) // za wcześnie: muzyka nie gra
+  host.socket.emit('start')
+  host.socket.emit('play')
+  host.socket.emit('report', { videoId: songs[0]!.videoId, playing: true, position: 0 })
+  await vi.waitFor(() => expect(phones.every((p) => p.state?.status === 'buzz')).toBe(true))
+
+  phones[0]!.socket.emit('buzz', 7) // spóźnione, z innej piosenki
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  expect(tv.state?.answering).toBeNull()
+
+  phones.forEach((phone) => phone.socket.emit('buzz', 1))
+  await vi.waitFor(() => expect(phones.every((p) => p.state?.status !== 'buzz')).toBe(true))
+  const statuses = phones.map((p) => p.state?.status)
+  expect(statuses.filter((s) => s === 'answering')).toHaveLength(1)
+  expect(statuses.filter((s) => s === 'other')).toHaveLength(8)
+  const winner = phones.find((p) => p.state?.status === 'answering')!
+  expect(tv.state).toMatchObject({ answering: winner.state!.name, running: false, points: 1000 })
+})
+
 it('dziwne meldunki nie psują gry', async () => {
   const host = open<HostState>('/host')
   host.socket.emit('start')
@@ -81,11 +110,26 @@ it('dziwne meldunki nie psują gry', async () => {
   expect(host.state?.running).toBe(false)
 })
 
-it('telewizor i telefon nie dostają nic, co zdradza piosenkę', async () => {
-  const screens = [open('/tv'), open('/')]
+it('przed odsłonięciem telewizor i telefon nie dostają nic, co zdradza piosenkę', async () => {
+  const phone = open<PhoneState>('/')
+  const tv = open<TvState>('/tv')
+  const screens = [tv, phone]
   const host = open<HostState>('/host')
+  await phone.socket.emitWithAck('join', 'Ania')
+  const report = { videoId: songs[0]!.videoId, playing: true, position: 0 }
+  const buzz = async () => {
+    host.socket.emit('report', report)
+    await vi.waitFor(() => expect(phone.state?.status).toBe('buzz'))
+    phone.socket.emit('buzz', 1)
+    await vi.waitFor(() => expect(host.state?.phase).toBe('answering'))
+  }
   for (const command of ['start', 'play', 'pause', 'play']) host.socket.emit(command)
   await vi.waitFor(() => expect(host.state?.phase).toBe('playing'))
+  await buzz()
+  host.socket.emit('wrong')
+  await vi.waitFor(() => expect(phone.state?.status).toBe('locked'))
+  host.socket.emit('undo')
+  await vi.waitFor(() => expect(phone.state?.status).toBe('answering'))
   await new Promise((resolve) => setTimeout(resolve, 100))
   expect(JSON.stringify(host.messages)).toContain(songs[0]!.title) // test naprawdę szuka
   for (const screen of screens) {
@@ -95,4 +139,9 @@ it('telewizor i telefon nie dostają nic, co zdradza piosenkę', async () => {
       for (const secret of [title, artist, url, videoId]) expect(received).not.toContain(secret)
     }
   }
+
+  host.socket.emit('correct')
+  await vi.waitFor(() => expect(tv.state?.answer).toMatchObject({ title: songs[0]!.title, winner: 'Ania' }))
+  host.socket.emit('undo')
+  await vi.waitFor(() => expect(tv.state).toMatchObject({ phase: 'answering', answer: null }))
 })

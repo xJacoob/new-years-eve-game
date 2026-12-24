@@ -17,7 +17,7 @@ import { isThisMac } from './network.ts'
 import { handlePhones } from './players.ts'
 import { loadGame, saveGame } from './storage.ts'
 import type { CheckedSong } from './songs.ts'
-import { publicPlayers, viewForHost, viewForTv } from './views.ts'
+import { viewForHost, viewForTv } from './views.ts'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -76,16 +76,15 @@ export async function createApp({ dev, cacheName, stateFile, problems, songs }: 
   let joinInfo: JoinInfo | null = null
   tv.on('connection', (socket) => {
     if (joinInfo) socket.emit('join', joinInfo)
-    socket.emit('state', viewForTv(game, currentPlayers()))
+    socket.emit('state', viewForTv(game, players.isConnected))
   })
 
   // --- Telefony ---
   const phones = io.of('/') as Namespace<PhoneRequests, PhoneEvents>
-  const { isConnected } = handlePhones(phones, state, (changed) => {
+  const players = handlePhones(phones, game, (changed) => {
     if (changed) save()
     show()
   })
-  const currentPlayers = () => publicPlayers(state, isConnected)
 
   // --- Panel ---
   handleHost(host, game, () => {
@@ -96,10 +95,10 @@ export async function createApp({ dev, cacheName, stateFile, problems, songs }: 
   // --- Zapis i pokazywanie zmian ---
   let shownSecond = 0
   function show() {
-    const players = currentPlayers()
     shownSecond = fullSeconds(game.elapsedMs)
-    tv.emit('state', viewForTv(game, players))
-    host.emit('state', viewForHost(game, players, problems))
+    tv.emit('state', viewForTv(game, players.isConnected))
+    host.emit('state', viewForHost(game, players.isConnected, problems))
+    players.show()
   }
 
   let savedPosition = game.round?.position

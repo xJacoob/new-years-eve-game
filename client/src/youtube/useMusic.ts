@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Phase, PlayerReport } from '../../../shared/types.ts'
+import type { PlayerReport } from '../../../shared/types.ts'
 import { describeError, loadYouTubeApi, PlayerState, type YouTubePlayer } from './api.ts'
 
 type Options = {
   song: { videoId: string; position: number } | null
-  phase: Phase | undefined
+  /** Czy muzyka ma teraz grać. Decyduje o tym serwer. */
+  musicOn: boolean
+  /** Czy wolno ją teraz puścić. Nie, gdy ktoś odpowiada. */
+  mayPlay: boolean
   onPlay: () => void
   onPause: () => void
   onReport: (report: PlayerReport) => void
@@ -23,7 +26,7 @@ const STUCK_MS = 5000
 
 /**
  * Spina odtwarzacz YouTube z grą.
- * - Serwer mówi, w jakiej fazie jest gra, a my puszczamy albo zatrzymujemy film.
+ * - Serwer mówi, czy muzyka ma grać, a my puszczamy albo zatrzymujemy film.
  * - Kliknięcie w samym odtwarzaczu działa tak samo jak przyciski start i stop.
  * - Do serwera wracają meldunki, czy muzyka naprawdę gra.
  */
@@ -43,7 +46,7 @@ export function useMusic(options: Options) {
   const cuedAt = useRef(0)
 
   const videoId = options.song?.videoId ?? null
-  const { phase } = options
+  const { musicOn } = options
 
   const noteCommand = (play: boolean) => {
     command.current = { at: performance.now(), play }
@@ -77,15 +80,16 @@ export function useMusic(options: Options) {
       const now = latest.current
       if (state === PlayerState.Playing) {
         setHint(null)
-        if (now.phase === 'playing') return
-        if (byHuman()) now.onPlay()
-        // Spóźniony start po kliknięciu stop. Gdy sami przed chwilą kazaliśmy grać,
-        // czekamy tylko, aż serwer to potwierdzi.
-        else if (!command.current.play) player.current?.pauseVideo()
-      } else if (state === PlayerState.Paused && now.phase === 'playing' && byHuman()) {
+        if (now.musicOn) return
+        // Sami przed chwilą kazaliśmy grać i czekamy tylko, aż serwer to potwierdzi.
+        if (!byHuman() && command.current.play) return
+        if (byHuman() && now.mayPlay) now.onPlay()
+        // Spóźniony start po kliknięciu stop albo próba puszczenia muzyki, gdy ktoś odpowiada.
+        else player.current?.pauseVideo()
+      } else if (state === PlayerState.Paused && now.musicOn && byHuman()) {
         // Przeciąganie paska też na chwilę zatrzymuje film, więc nie reagujemy od razu.
         pauseTimer = setTimeout(() => latest.current.onPause(), 400)
-      } else if (state === PlayerState.Ended && now.phase === 'playing') {
+      } else if (state === PlayerState.Ended && now.musicOn) {
         now.onPause()
       }
     }
@@ -136,13 +140,13 @@ export function useMusic(options: Options) {
     if (ready && videoId) cue(videoId, latest.current.song!.position)
   }, [ready, videoId])
 
-  // 3. Faza gry decyduje, czy film ma grać.
+  // 3. Serwer decyduje, czy film ma grać.
   useEffect(() => {
     if (!ready || !videoId) return
-    noteCommand(phase === 'playing')
-    if (phase === 'playing') player.current!.playVideo()
+    noteCommand(musicOn)
+    if (musicOn) player.current!.playVideo()
     else if (!notStarted()) player.current!.pauseVideo()
-  }, [ready, videoId, phase])
+  }, [ready, videoId, musicOn])
 
   // 4. Meldunki dla serwera.
   useEffect(() => {
@@ -164,7 +168,7 @@ export function useMusic(options: Options) {
       const playing =
         player.current!.getPlayerState() === PlayerState.Playing && now - lastMove < STALL_MS
 
-      if (playing || latest.current.phase !== 'playing') silentSince = now
+      if (playing || !latest.current.musicOn) silentSince = now
       else if (now - silentSince > STUCK_MS) setHint((current) => current ?? 'stuck')
 
       if (playing !== lastPlaying || now - lastSent >= REPORT_MS) {
@@ -195,7 +199,7 @@ export function useMusic(options: Options) {
     if (notStarted()) cue(videoId, target)
     else {
       // Przy przewijaniu film na moment staje. To nie jest kliknięcie pauzy.
-      noteCommand(phase === 'playing')
+      noteCommand(musicOn)
       player.current.seekTo(target, true)
     }
   }

@@ -18,9 +18,10 @@ export type JoinInfo = {
 
 /**
  * lobby: poczekalnia, ready: piosenka czeka na start,
- * playing: prowadzący puścił muzykę, paused: prowadzący ją zatrzymał.
+ * playing: prowadzący puścił muzykę, paused: prowadzący ją zatrzymał,
+ * answering: ktoś się zgłosił i odpowiada, revealed: odpowiedź odsłonięta.
  */
-export type Phase = 'lobby' | 'ready' | 'playing' | 'paused'
+export type Phase = 'lobby' | 'ready' | 'playing' | 'paused' | 'answering' | 'revealed'
 
 /** Meldunek panelu o tym, co robi odtwarzacz. */
 export type PlayerReport = {
@@ -37,8 +38,21 @@ export type PublicRound = {
   songCount: number
   points: number
   seconds: number
-  /** Czy zegar właśnie chodzi. */
+  /** Czy zegar właśnie chodzi. Tylko wtedy można się zgłosić. */
   running: boolean
+  /** Imię gracza, który teraz odpowiada. */
+  answering: string | null
+  /** Odpowiedź. Serwer wypełnia to pole dopiero po odsłonięciu. */
+  answer: Answer | null
+}
+
+export type Answer = {
+  title: string
+  artist: string
+  cover: string
+  /** Kto zgadł. null: nikt. */
+  winner: string | null
+  points: number
 }
 
 export type TvState = PublicRound & { players: PublicPlayer[] }
@@ -46,6 +60,10 @@ export type TvState = PublicRound & { players: PublicPlayer[] }
 export type HostState = TvState & {
   problems: string[]
   song: { videoId: string; title: string; artist: string; position: number } | null
+  /** Czy odtwarzacz ma teraz grać. Po odsłonięciu muzyka gra dalej, choć punkty stoją. */
+  musicOn: boolean
+  /** Decyzja, którą można cofnąć. */
+  undo: { kind: 'correct' | 'wrong'; name: string } | null
 }
 
 /** Gracz w wersji, którą mogą zobaczyć wszyscy. */
@@ -53,22 +71,52 @@ export type PublicPlayer = {
   id: string
   name: string
   score: number
+  /** Miejsce w rankingu. Przy remisie takie samo. */
+  place: number
   connected: boolean
+  /** Zablokowany do końca tej piosenki. */
+  locked: boolean
 }
 
-/** Gracz widziany na jego własnym telefonie. */
-export type Me = { id: string; name: string; score: number }
+/**
+ * Co telefon ma pokazać:
+ * wait: czekaj na muzykę, buzz: można się zgłosić, answering: odpowiadasz,
+ * other: odpowiada ktoś inny, locked: zablokowany w tej piosence,
+ * won: zgadłeś, revealed: koniec piosenki.
+ */
+export type PhoneStatus =
+  | 'wait'
+  | 'buzz'
+  | 'answering'
+  | 'other'
+  | 'locked'
+  | 'won'
+  | 'revealed'
+
+export type PhoneState = {
+  name: string
+  score: number
+  place: number
+  songNumber: number
+  status: PhoneStatus
+  /** O ile gra albo ile zdobył ten gracz. */
+  points: number | null
+  /** Kto odpowiada, gdy status to `other`. */
+  answering: string | null
+}
 
 export type JoinReply = { ok: true; token: string } | { ok: false; error: string }
 
-/** Serwer → telefon. `me` to null, gdy serwer nie zna tego telefonu. */
+/** Serwer → telefon. null, gdy serwer nie zna tego telefonu. */
 export type PhoneEvents = {
-  me: (me: Me | null) => void
+  state: (state: PhoneState | null) => void
 }
 
 /** Telefon → serwer. */
 export type PhoneRequests = {
   join: (name: string, reply: (result: JoinReply) => void) => void
+  /** Numer piosenki, którą gracz miał na ekranie. Spóźnione zgłoszenie z poprzedniej przepada. */
+  buzz: (songNumber: number) => void
 }
 
 /** Serwer → telewizor. */
@@ -90,4 +138,10 @@ export type HostRequests = {
   play: () => void
   pause: () => void
   report: (report: PlayerReport) => void
+  /** Ręczny wybór odpowiadającego. Działa jak zgłoszenie z telefonu. */
+  pick: (playerId: string) => void
+  correct: () => void
+  wrong: () => void
+  reveal: () => void
+  undo: () => void
 }

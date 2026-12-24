@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import type { Phase } from '../shared/types.ts'
-import { newGame, type GameState } from './game.ts'
+import { newGame, newRound, type GameState } from './game.ts'
 
 /** Wczytuje zapisaną grę. Gdy pliku nie ma, zaczyna nową. */
 export function loadGame(file: string): GameState {
@@ -9,7 +9,13 @@ export function loadGame(file: string): GameState {
   try {
     const data: unknown = JSON.parse(readFileSync(file, 'utf8'))
     // Starszy zapis może nie mieć nowszych pól, więc uzupełniamy je domyślnymi.
-    if (isGameState(data)) return { ...newGame(), ...data }
+    if (isGameState(data)) {
+      const rounds = Object.entries(data.rounds ?? {}).map(([id, round]) => [
+        id,
+        { ...newRound(), ...round },
+      ])
+      return { ...newGame(), ...data, rounds: Object.fromEntries(rounds) }
+    }
     throw new Error('nieznany format')
   } catch (error) {
     // Nie kasujemy uszkodzonego pliku. Odkładamy go na bok, żeby dało się go odratować.
@@ -32,7 +38,14 @@ export function saveGame(file: string, state: GameState) {
   renameSync(temporary, file)
 }
 
-const PHASES: unknown[] = ['lobby', 'ready', 'playing', 'paused'] satisfies Phase[]
+const PHASES: unknown[] = [
+  'lobby',
+  'ready',
+  'playing',
+  'paused',
+  'answering',
+  'revealed',
+] satisfies Phase[]
 
 function isGameState(data: unknown): data is GameState {
   const state = data as Partial<GameState> | null

@@ -1,19 +1,50 @@
-import type { HostState, Me, PublicPlayer, PublicRound, TvState } from '../shared/types.ts'
-import { fullSeconds, pointsAfter, type Game, type GameState, type Player } from './game.ts'
+import type {
+  Answer,
+  HostState,
+  PhoneState,
+  PhoneStatus,
+  PublicPlayer,
+  PublicRound,
+  TvState,
+} from '../shared/types.ts'
+import { fullSeconds, pointsAfter, type Game, type Player } from './game.ts'
 
 // Jedyne miejsce, w którym decydujemy, co wychodzi z serwera na ekrany.
 // Przepisujemy pola po jednym, żeby nic tajnego nie wysłało się przypadkiem.
 
-export function publicPlayers(
-  state: GameState,
-  isConnected: (playerId: string) => boolean,
-): PublicPlayer[] {
-  return state.players
-    .map(({ id, name, score }) => ({ id, name, score, connected: isConnected(id) }))
+type IsConnected = (playerId: string) => boolean
+
+/** Miejsce w rankingu. Remis daje to samo miejsce, a następne jest pomijane: 1, 1, 3. */
+const placeOf = (game: Game, { score }: Player) =>
+  game.state.players.filter((other) => other.score > score).length + 1
+
+function publicPlayers(game: Game, isConnected: IsConnected): PublicPlayer[] {
+  const locked = game.round?.lockedIds ?? []
+  return game.state.players
+    .map((player) => ({
+      id: player.id,
+      name: player.name,
+      score: player.score,
+      place: placeOf(game, player),
+      connected: isConnected(player.id),
+      locked: locked.includes(player.id),
+    }))
     .sort((a, b) => b.score - a.score) // przy remisie zostaje kolejność dołączania
 }
 
-export const viewForPlayer = ({ id, name, score }: Player): Me => ({ id, name, score })
+/** Odpowiedź wychodzi z serwera tylko w fazie `revealed`. */
+function publicAnswer(game: Game): Answer | null {
+  const { song, round, state } = game
+  if (state.phase !== 'revealed' || !song || !round?.result) return null
+  const { winnerId, points } = round.result
+  return {
+    title: song.title,
+    artist: song.artist,
+    cover: `https://i.ytimg.com/vi/${song.videoId}/hqdefault.jpg`,
+    winner: state.players.find((player) => player.id === winnerId)?.name ?? null,
+    points,
+  }
+}
 
 function publicRound(game: Game): PublicRound {
   const elapsedMs = game.elapsedMs
@@ -24,20 +55,22 @@ function publicRound(game: Game): PublicRound {
     points: pointsAfter(elapsedMs),
     seconds: fullSeconds(elapsedMs),
     running: game.clockRunning,
+    answering: game.answering?.name ?? null,
+    answer: publicAnswer(game),
   }
 }
 
-/** Telewizor widzą wszyscy, więc nie może tu być tytułu, wykonawcy, linku ani ID filmu. */
-export const viewForTv = (game: Game, players: PublicPlayer[]): TvState => ({
+/** Telewizor widzą wszyscy, więc przed odsłonięciem nie ma tu nic o piosence poza numerem. */
+export const viewForTv = (game: Game, isConnected: IsConnected): TvState => ({
   ...publicRound(game),
-  players,
+  players: publicPlayers(game, isConnected),
 })
 
-export function viewForHost(game: Game, players: PublicPlayer[], problems: string[]): HostState {
-  const { song, round } = game
+export function viewForHost(game: Game, isConnected: IsConnected, problems: string[]): HostState {
+  const { song, round, state } = game
+  const undone = state.players.find((player) => player.id === state.undo?.playerId)
   return {
-    ...publicRound(game),
-    players,
+    ...viewForTv(game, isConnected),
     problems,
     song: song
       ? {
@@ -47,5 +80,34 @@ export function viewForHost(game: Game, players: PublicPlayer[], problems: strin
           position: round?.position ?? 0,
         }
       : null,
+    musicOn: game.musicOn,
+    undo: state.undo && undone ? { kind: state.undo.kind, name: undone.name } : null,
   }
+}
+
+export function viewForPhone(game: Game, player: Player): PhoneState {
+  const status = phoneStatus(game, player)
+  return {
+    name: player.name,
+    score: player.score,
+    place: placeOf(game, player),
+    songNumber: game.songNumber,
+    status,
+    points:
+      status === 'answering'
+        ? pointsAfter(game.elapsedMs)
+        : status === 'won'
+          ? game.round!.result!.points
+          : null,
+    answering: status === 'other' ? (game.answering?.name ?? null) : null,
+  }
+}
+
+function phoneStatus(game: Game, { id }: Player): PhoneStatus {
+  const { round, state } = game
+  if (state.phase === 'revealed') return round?.result?.winnerId === id ? 'won' : 'revealed'
+  if (round?.answeringId === id) return 'answering'
+  if (round?.lockedIds.includes(id)) return 'locked'
+  if (state.phase === 'answering') return 'other'
+  return game.clockRunning ? 'buzz' : 'wait'
 }

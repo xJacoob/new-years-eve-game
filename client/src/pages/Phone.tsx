@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import type { Me, PhoneEvents, PhoneRequests } from '../../../shared/types.ts'
+import type { PhoneEvents, PhoneRequests, PhoneState } from '../../../shared/types.ts'
 import { ConnectionBadge } from '../ConnectionBadge.tsx'
 import { useSocket } from '../useSocket.ts'
 
@@ -12,17 +12,17 @@ export function Phone() {
     token: localStorage.getItem(TOKEN),
   }))
   // undefined: jeszcze nie wiemy. null: serwer nas nie zna, trzeba podać imię.
-  const [me, setMe] = useState<Me | null | undefined>(undefined)
+  const [state, setState] = useState<PhoneState | null | undefined>(undefined)
 
   useEffect(() => {
-    socket.on('me', setMe)
-    return () => void socket.off('me', setMe)
+    socket.on('state', setState)
+    return () => void socket.off('state', setState)
   }, [socket])
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-6 p-6 text-center">
-      {me === undefined && <h1 className="text-3xl font-bold">Jaka to piosenka?</h1>}
-      {me === null && (
+      {state === undefined && <h1 className="text-3xl font-bold">Jaka to piosenka?</h1>}
+      {state === null && (
         <JoinForm
           disabled={!connected}
           onJoin={(name, onError) =>
@@ -35,16 +35,72 @@ export function Phone() {
           }
         />
       )}
-      {me && (
+      {state && (
         <>
-          <h1 className="text-4xl font-bold break-words">{me.name}</h1>
-          <p className="text-2xl tabular-nums">{me.score} pkt</p>
-          <p className="rounded-xl bg-slate-800 p-6 text-xl">Jesteś w grze. Czekaj na start.</p>
+          <header>
+            <h1 className="text-3xl font-bold break-words">{state.name}</h1>
+            <p className="text-xl text-slate-300 tabular-nums">
+              {state.score} pkt · miejsce {state.place}
+            </p>
+          </header>
+          <BuzzButton
+            state={state}
+            connected={connected}
+            onBuzz={() => socket.emit('buzz', state.songNumber)}
+          />
         </>
       )}
       <ConnectionBadge connected={connected} />
     </main>
   )
+}
+
+function BuzzButton(props: { state: PhoneState; connected: boolean; onBuzz: () => void }) {
+  const { state, connected } = props
+  const canBuzz = connected && state.status === 'buzz'
+  const { title, note, color } = connected
+    ? describe(state)
+    : { title: 'Brak połączenia', note: 'Zaraz spróbuję ponownie', color: 'bg-slate-800' }
+
+  return (
+    <button
+      type="button"
+      disabled={!canBuzz}
+      // Reagujemy na dotknięcie, a nie na puszczenie palca. Liczy się każda chwila.
+      onPointerDown={canBuzz ? props.onBuzz : undefined}
+      // Zapas dla klawiatury i czytników ekranu. Drugie zgłoszenie serwer pominie.
+      onClick={canBuzz ? props.onBuzz : undefined}
+      className={`flex aspect-square w-full touch-manipulation flex-col items-center justify-center gap-3 rounded-3xl p-6 select-none active:brightness-125 ${color}`}
+    >
+      <span className="text-4xl font-bold break-words" aria-live="assertive">
+        {title}
+      </span>
+      {note && <span className="text-xl">{note}</span>}
+    </button>
+  )
+}
+
+function describe({ status, points, answering }: PhoneState) {
+  switch (status) {
+    case 'buzz':
+      return { title: 'Zgłoś się', note: '', color: 'bg-emerald-600' }
+    case 'answering':
+      return {
+        title: 'Odpowiadasz!',
+        note: `Powiedz tytuł i wykonawcę. Grasz o ${points} pkt`,
+        color: 'bg-amber-700',
+      }
+    case 'other':
+      return { title: 'Czekaj', note: `Odpowiada ${answering}`, color: 'bg-slate-800' }
+    case 'locked':
+      return { title: 'Zablokowany', note: 'Wracasz w następnej piosence', color: 'bg-red-900' }
+    case 'won':
+      return { title: 'Brawo!', note: `+${points} pkt`, color: 'bg-emerald-800' }
+    case 'revealed':
+      return { title: 'Koniec piosenki', note: 'Odpowiedź jest na telewizorze', color: 'bg-slate-800' }
+    case 'wait':
+      return { title: 'Czekaj', note: 'Zgłosisz się, gdy zagra muzyka', color: 'bg-slate-800' }
+  }
 }
 
 function JoinForm(props: {

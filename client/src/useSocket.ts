@@ -29,8 +29,13 @@ export function useSocket<Events extends object, Requests extends object = {}>(
 
   useEffect(() => {
     const onConnect = () => setConnected(true)
-    const onDisconnect = () => setConnected(false)
     const raw = socket as unknown as Socket
+    const onDisconnect = () => {
+      setConnected(false)
+      // Kliknięcia, które nie zdążyły wyjść, przepadają. Inaczej zgłoszenie sprzed
+      // zerwania połączenia dotarłoby do serwera dopiero po powrocie.
+      raw.sendBuffer = []
+    }
     raw.on('connect', onConnect)
     raw.on('disconnect', onDisconnect)
     raw.connect()

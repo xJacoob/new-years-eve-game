@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { Game, newGame, pointsAfter, type GameState } from '../server/game.ts'
+import { Game, newGame, newRound, pointsAfter, type GameState } from '../server/game.ts'
 import type { CheckedSong } from '../server/songs.ts'
 import { loadGame, saveGame } from '../server/storage.ts'
 import { temporaryStateFile } from './helpers.ts'
@@ -98,7 +98,7 @@ describe('fazy', () => {
     expect(game.play()).toBe(false)
     expect(game.start()).toBe(true)
     expect(game.state.phase).toBe('ready')
-    expect(game.round).toEqual({ elapsedMs: 0, position: 30 })
+    expect(game.round).toEqual(newRound(30))
     expect(game.start()).toBe(false)
   })
 

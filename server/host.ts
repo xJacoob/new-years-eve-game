@@ -30,6 +30,12 @@ export function handleHost(
     socket.on('pause', () => act(() => game.pause()))
     socket.on('report', (report) => act(() => isReport(report) && game.report(report)))
 
+    socket.on('pick', (playerId) => act(() => game.buzz(playerId)))
+    socket.on('correct', () => act(() => game.correct()))
+    socket.on('wrong', () => act(() => game.wrong()))
+    socket.on('reveal', () => act(() => game.reveal()))
+    socket.on('undo', () => act(() => game.undo()))
+
     socket.on('disconnect', () => {
       if (socket !== active) return
       active = null

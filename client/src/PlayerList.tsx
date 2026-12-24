@@ -1,21 +1,46 @@
+import type { ReactNode } from 'react'
 import type { PublicPlayer } from '../../shared/types.ts'
 
-export function PlayerList({ players, large }: { players: PublicPlayer[]; large?: boolean }) {
+type Props = {
+  players: PublicPlayer[]
+  large?: boolean
+  /** Numery miejsc, np. w rankingu po piosence. */
+  ranked?: boolean
+  /** Imię gracza, który teraz odpowiada. */
+  answering?: string | null
+  /** Dodatkowy przycisk przy graczu, używany w panelu. */
+  action?: (player: PublicPlayer) => ReactNode
+}
+
+export function PlayerList({ players, large, ranked, answering, action }: Props) {
   if (players.length === 0) return <p className="text-slate-400">Jeszcze nikogo nie ma.</p>
   return (
     <ul className={large ? 'flex flex-col gap-2 text-3xl' : 'flex flex-col gap-1 text-lg'}>
-      {players.map((player) => (
-        <li
-          key={player.id}
-          className="flex items-baseline justify-between gap-4 rounded-lg bg-slate-800 px-4 py-2"
-        >
-          <span className={`min-w-0 truncate ${player.connected ? '' : 'text-slate-400'}`}>
-            {player.name}
-            {!player.connected && <span className="text-[0.6em]"> (rozłączony telefon)</span>}
-          </span>
-          <span className="shrink-0 font-bold tabular-nums">{player.score}</span>
-        </li>
-      ))}
+      {players.map((player) => {
+        const notes = [
+          player.name === answering && 'odpowiada',
+          player.locked && 'zablokowany',
+          !player.connected && 'rozłączony telefon',
+        ].filter(Boolean)
+        return (
+          <li
+            key={player.id}
+            className={`flex items-center justify-between gap-4 rounded-lg px-4 py-2 ${
+              player.name === answering ? 'bg-emerald-700' : 'bg-slate-800'
+            }`}
+          >
+            <span
+              className={`min-w-0 flex-1 truncate ${player.connected && !player.locked ? '' : 'text-slate-400'}`}
+            >
+              {ranked && <span className="mr-3 font-bold tabular-nums">{player.place}.</span>}
+              {player.name}
+              {notes.length > 0 && <span className="text-[0.6em]"> ({notes.join(', ')})</span>}
+            </span>
+            <span className="shrink-0 font-bold tabular-nums">{player.score}</span>
+            {action?.(player)}
+          </li>
+        )
+      })}
     </ul>
   )
 }

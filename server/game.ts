@@ -19,6 +19,22 @@ export type Round = {
   elapsedMs: number
   /** Sekunda filmu, na której jesteśmy. Nie ma wpływu na punkty. */
   position: number
+  /** Gracze, którzy się pomylili w tej piosence. */
+  lockedIds: string[]
+  /** Kto teraz odpowiada. */
+  answeringId: string | null
+  /** Wynik po odsłonięciu. winnerId to null, gdy nikt nie zgadł. */
+  result: { winnerId: string | null; points: number } | null
+}
+
+/** Co zapamiętujemy o ostatniej decyzji, żeby móc ją cofnąć. */
+export type Undo = {
+  kind: 'correct' | 'wrong'
+  playerId: string
+  /** Punkty przyznane przez "Dobrze". Przy "Źle" zero. */
+  points: number
+  /** Zegar w chwili decyzji. */
+  elapsedMs: number
 }
 
 /** Wszystko, co zapisujemy na dysk. */
@@ -29,6 +45,9 @@ export type GameState = {
   /** ID filmu bieżącej piosenki. ID, a nie numer, bo kolejność w songs.ts może się zmienić. */
   songId: string | null
   rounds: Record<string, Round>
+  /** Czy po odsłonięciu odpowiedzi muzyka ma grać dalej. */
+  musicAfterReveal: boolean
+  undo: Undo | null
 }
 
 export type JoinResult = { ok: true; player: Player } | { ok: false; error: string }
@@ -41,6 +60,16 @@ export const newGame = (): GameState => ({
   phase: 'lobby',
   songId: null,
   rounds: {},
+  musicAfterReveal: false,
+  undo: null,
+})
+
+export const newRound = (position = 0): Round => ({
+  elapsedMs: 0,
+  position,
+  lockedIds: [],
+  answeringId: null,
+  result: null,
 })
 
 const START_POINTS = 1000
@@ -72,6 +101,8 @@ export class Game {
   ) {
     // Po restarcie serwera nikt jeszcze nie potwierdził, że muzyka gra.
     if (state.phase === 'playing') state.phase = 'paused'
+    state.musicAfterReveal = false
+    if (state.phase === 'answering' && !this.answering) state.phase = 'paused'
     // Bieżącą piosenkę usunięto z songs.ts: zaczynamy od pierwszej na liście.
     if (state.phase !== 'lobby' && !this.song) this.load(songs[0])
   }
@@ -86,6 +117,16 @@ export class Game {
 
   get round(): Round | undefined {
     return this.state.songId ? this.state.rounds[this.state.songId] : undefined
+  }
+
+  get answering() {
+    return this.player(this.round?.answeringId)
+  }
+
+  /** Czy odtwarzacz ma teraz grać. */
+  get musicOn() {
+    const { phase, musicAfterReveal } = this.state
+    return phase === 'playing' || (phase === 'revealed' && musicAfterReveal)
   }
 
   get clockRunning() {
@@ -105,15 +146,84 @@ export class Game {
   }
 
   play() {
+    if (this.state.phase === 'revealed') return this.setMusicAfterReveal(true)
     if (this.state.phase !== 'ready' && this.state.phase !== 'paused') return false
     this.state.phase = 'playing'
     return true
   }
 
   pause() {
+    if (this.state.phase === 'revealed') return this.setMusicAfterReveal(false)
     if (this.state.phase !== 'playing') return false
     this.stopClock()
     this.state.phase = 'paused'
+    return true
+  }
+
+  /**
+   * Zgłoszenie gracza, z telefonu albo wybrane w panelu. Node obsługuje wiadomości po
+   * jednej, więc pierwsza zmienia fazę, a każda następna trafia już na zatrzymany zegar.
+   */
+  buzz(playerId: string) {
+    const round = this.round
+    if (!round || !this.clockRunning || !this.player(playerId)) return false
+    if (round.lockedIds.includes(playerId)) return false
+    this.stopClock()
+    round.answeringId = playerId
+    this.state.phase = 'answering'
+    return true
+  }
+
+  /** Dobrze: gracz dostaje pozostałe punkty i odsłaniamy odpowiedź. */
+  correct() {
+    const { round, answering } = this
+    if (this.state.phase !== 'answering' || !round || !answering) return false
+    const points = pointsAfter(round.elapsedMs)
+    answering.score += points
+    this.rememberDecision('correct', answering.id, points)
+    this.finish({ winnerId: answering.id, points })
+    this.state.musicAfterReveal = true
+    return true
+  }
+
+  /** Źle: gracz jest zablokowany w tej piosence, a muzyka gra dalej. */
+  wrong() {
+    const { round, answering } = this
+    if (this.state.phase !== 'answering' || !round || !answering) return false
+    this.rememberDecision('wrong', answering.id, 0)
+    round.lockedIds.push(answering.id)
+    round.answeringId = null
+    this.state.phase = 'playing'
+    return true
+  }
+
+  /** Nikt nie zgadł. Muzyka gra dalej, jeśli grała. */
+  reveal() {
+    const { phase } = this.state
+    if (phase !== 'playing' && phase !== 'paused') return false
+    this.finish({ winnerId: null, points: 0 })
+    this.state.musicAfterReveal = phase === 'playing'
+    this.state.undo = null
+    return true
+  }
+
+  /**
+   * Wraca do chwili sprzed "Dobrze" albo "Źle": ten sam gracz odpowiada za tyle samo punktów.
+   * Punkty odejmujemy, a nie przywracamy starą liczbę, żeby nie skasować ręcznych korekt.
+   */
+  undo() {
+    const { round } = this
+    const { undo } = this.state
+    const player = this.player(undo?.playerId)
+    if (!round || !undo || !player) return false
+    this.stopClock()
+    player.score -= undo.points
+    round.lockedIds = round.lockedIds.filter((id) => id !== player.id)
+    round.elapsedMs = undo.elapsedMs
+    round.answeringId = player.id
+    round.result = null
+    this.state.phase = 'answering'
+    this.state.undo = null
     return true
   }
 
@@ -145,6 +255,27 @@ export class Game {
     this.runningSince = now
   }
 
+  private player(id: string | null | undefined) {
+    return this.state.players.find((player) => player.id === id)
+  }
+
+  private setMusicAfterReveal(on: boolean) {
+    const changed = this.state.musicAfterReveal !== on
+    this.state.musicAfterReveal = on
+    return changed
+  }
+
+  private rememberDecision(kind: Undo['kind'], playerId: string, points: number) {
+    this.state.undo = { kind, playerId, points, elapsedMs: this.round!.elapsedMs }
+  }
+
+  private finish(result: NonNullable<Round['result']>) {
+    this.stopClock()
+    this.round!.answeringId = null
+    this.round!.result = result
+    this.state.phase = 'revealed'
+  }
+
   private stopClock() {
     this.settleClock()
     this.runningSince = null
@@ -154,7 +285,8 @@ export class Game {
     this.stopClock()
     this.state.songId = song?.videoId ?? null
     this.state.phase = song ? 'ready' : 'lobby'
-    if (song) this.state.rounds[song.videoId] ??= { elapsedMs: 0, position: song.startAt ?? 0 }
+    this.state.undo = null
+    if (song) this.state.rounds[song.videoId] ??= newRound(song.startAt)
   }
 }
 
