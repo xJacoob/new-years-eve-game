@@ -11,7 +11,7 @@ let stateFile: string
 let sockets: Socket[]
 
 async function startServer() {
-  app = await createApp({ dev: false, cacheName: '-', stateFile, problems: [], songCount: 3 })
+  app = await createApp({ dev: false, cacheName: '-', stateFile, problems: [], songs: [] })
   await new Promise<void>((resolve) => app.http.listen(0, '127.0.0.1', resolve))
   base = `http://127.0.0.1:${(app.http.address() as AddressInfo).port}`
 }
@@ -35,7 +35,7 @@ function screen(channel: string) {
   let players: PublicPlayer[] = []
   const socket = connect(channel)
   socket.onAny((...message) => messages.push(message))
-  socket.on('players', (list) => (players = list))
+  socket.on('state', (state) => (players = state.players))
   return { messages, players: () => players }
 }
 

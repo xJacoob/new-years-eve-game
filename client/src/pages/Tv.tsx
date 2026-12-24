@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { JoinInfo, PublicPlayer, TvEvents } from '../../../shared/types.ts'
+import type { JoinInfo, TvEvents, TvState } from '../../../shared/types.ts'
 import { ConnectionBadge } from '../ConnectionBadge.tsx'
 import { PlayerList } from '../PlayerList.tsx'
 import { useSocket } from '../useSocket.ts'
@@ -7,34 +7,91 @@ import { useSocket } from '../useSocket.ts'
 export function Tv() {
   const { socket, connected } = useSocket<TvEvents>('/tv')
   const [join, setJoin] = useState<JoinInfo | null>(null)
-  const [players, setPlayers] = useState<PublicPlayer[]>([])
+  const [state, setState] = useState<TvState | null>(null)
 
   useEffect(() => {
     socket.on('join', setJoin)
-    socket.on('players', setPlayers)
+    socket.on('state', setState)
     return () => {
       socket.off('join', setJoin)
-      socket.off('players', setPlayers)
+      socket.off('state', setState)
     }
   }, [socket])
 
+  const players = state?.players ?? []
+
   return (
     <main className="grid min-h-dvh grid-cols-2 items-center gap-12 p-10">
-      <section className="flex flex-col items-center gap-5 text-center">
-        <h1 className="text-5xl font-bold">Jaka to piosenka?</h1>
-        {join && (
-          <>
-            <p className="text-2xl text-slate-300">Zeskanuj kod albo wpisz adres w telefonie</p>
-            <img src={join.qr} alt={`Kod QR do ${join.url}`} className="w-80 rounded-lg" />
-            <p className="text-4xl font-bold">{join.url.replace('http://', '')}</p>
-          </>
-        )}
-        <ConnectionBadge connected={connected} />
-      </section>
+      {!state || state.phase === 'lobby' ? (
+        <section className="flex flex-col items-center gap-5 text-center">
+          <h1 className="text-5xl font-bold">Jaka to piosenka?</h1>
+          {join && (
+            <>
+              <p className="text-2xl text-slate-300">Zeskanuj kod albo wpisz adres w telefonie</p>
+              <img src={join.qr} alt={`Kod QR do ${join.url}`} className="w-80 rounded-lg" />
+              <p className="text-4xl font-bold">{shortUrl(join)}</p>
+            </>
+          )}
+          <ConnectionBadge connected={connected} />
+        </section>
+      ) : (
+        <section className="flex min-w-0 flex-col gap-6">
+          <p className="text-3xl font-bold">
+            Piosenka {state.songNumber}/{state.songCount}
+          </p>
+          <HiddenSong />
+          <div className="flex items-end justify-between gap-6">
+            <div>
+              <p className="text-[9rem] leading-none font-bold tabular-nums">{state.points}</p>
+              <p className="text-3xl text-slate-300">punktów do zdobycia</p>
+            </div>
+            <div className="text-right">
+              <p className="text-6xl font-bold tabular-nums">{state.seconds} s</p>
+              <p className="text-2xl text-slate-300">{describe(state)}</p>
+            </div>
+          </div>
+          {join && (
+            <div className="flex items-center gap-4">
+              <img src={join.qr} alt={`Kod QR do ${join.url}`} className="w-28 rounded" />
+              <div>
+                <p className="text-xl text-slate-300">Dołącz telefonem</p>
+                <p className="text-2xl font-bold">{shortUrl(join)}</p>
+                {!connected && <ConnectionBadge connected={false} />}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
       <section className="flex min-w-0 flex-col gap-4">
         <h2 className="text-3xl font-bold">Gracze ({players.length})</h2>
         <PlayerList players={players} large />
       </section>
     </main>
+  )
+}
+
+const shortUrl = (join: JoinInfo) => join.url.replace('http://', '')
+
+function describe({ phase, running }: TvState) {
+  if (phase === 'ready') return 'Zaraz zaczynamy'
+  if (phase === 'paused') return 'Pauza'
+  return running ? 'Muzyka gra' : 'Wczytywanie…'
+}
+
+/**
+ * Rozmyta atrapa. Zawsze taka sama, a prawdziwych danych piosenki w ogóle tu nie ma,
+ * więc nie da się ich odczytać nawet w narzędziach przeglądarki.
+ */
+function HiddenSong() {
+  return (
+    <div className="flex items-center gap-6" aria-label="Ukryta piosenka">
+      <div className="size-40 shrink-0 overflow-hidden rounded-lg">
+        <div className="size-full scale-125 bg-[conic-gradient(#f59e0b,#db2777,#6366f1,#10b981,#f59e0b)] blur-xl" />
+      </div>
+      <div className="blur-md select-none" aria-hidden>
+        <p className="text-5xl font-bold">Tajny tytuł</p>
+        <p className="mt-3 text-3xl">Wykonawca</p>
+      </div>
+    </div>
   )
 }

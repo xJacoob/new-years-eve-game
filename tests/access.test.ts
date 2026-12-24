@@ -3,6 +3,7 @@ import { io } from 'socket.io-client'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createApp } from '../server/app.ts'
 import { findLanAddress } from '../server/network.ts'
+import { checkSongs } from '../server/songs.ts'
 import { songs } from '../songs.ts'
 import { temporaryStateFile } from './helpers.ts'
 
@@ -25,7 +26,7 @@ describe('dostęp do panelu i piosenek (tryb dev)', () => {
   let port: number
 
   beforeAll(async () => {
-    app = await createApp({ dev: true, cacheName: 'testy', stateFile: temporaryStateFile(), problems: [], songCount: 3 })
+    app = await createApp({ dev: true, cacheName: 'testy', stateFile: temporaryStateFile(), problems: [], songs: checkSongs(songs).songs })
     await new Promise<void>((resolve) => app.http.listen(0, '0.0.0.0', resolve))
     port = (app.http.address() as AddressInfo).port
   })

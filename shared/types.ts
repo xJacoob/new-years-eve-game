@@ -16,6 +16,38 @@ export type JoinInfo = {
   qr: string
 }
 
+/**
+ * lobby: poczekalnia, ready: piosenka czeka na start,
+ * playing: prowadzący puścił muzykę, paused: prowadzący ją zatrzymał.
+ */
+export type Phase = 'lobby' | 'ready' | 'playing' | 'paused'
+
+/** Meldunek panelu o tym, co robi odtwarzacz. */
+export type PlayerReport = {
+  videoId: string
+  /** true tylko wtedy, gdy muzyka naprawdę gra: nie ładuje się i nie stoi. */
+  playing: boolean
+  position: number
+}
+
+/** Stan rundy bezpieczny dla każdego ekranu. Nie ma tu nic o piosence poza numerem. */
+export type PublicRound = {
+  phase: Phase
+  songNumber: number
+  songCount: number
+  points: number
+  seconds: number
+  /** Czy zegar właśnie chodzi. */
+  running: boolean
+}
+
+export type TvState = PublicRound & { players: PublicPlayer[] }
+
+export type HostState = TvState & {
+  problems: string[]
+  song: { videoId: string; title: string; artist: string; position: number } | null
+}
+
 /** Gracz w wersji, którą mogą zobaczyć wszyscy. */
 export type PublicPlayer = {
   id: string
@@ -42,11 +74,20 @@ export type PhoneRequests = {
 /** Serwer → telewizor. */
 export type TvEvents = {
   join: (info: JoinInfo) => void
-  players: (players: PublicPlayer[]) => void
+  state: (state: TvState) => void
 }
 
 /** Serwer → panel prowadzącego. */
 export type HostEvents = {
-  songs: (summary: { count: number; problems: string[] }) => void
-  players: (players: PublicPlayer[]) => void
+  state: (state: HostState) => void
+  /** Panel otwarto w innym oknie, więc to przestaje sterować grą. */
+  replaced: () => void
+}
+
+/** Panel prowadzącego → serwer. */
+export type HostRequests = {
+  start: () => void
+  play: () => void
+  pause: () => void
+  report: (report: PlayerReport) => void
 }

@@ -3,11 +3,21 @@ import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import express from 'express'
 import { Server, type Namespace } from 'socket.io'
-import type { HostEvents, JoinInfo, PhoneEvents, PhoneRequests, TvEvents } from '../shared/types.ts'
+import type {
+  HostEvents,
+  HostRequests,
+  JoinInfo,
+  PhoneEvents,
+  PhoneRequests,
+  TvEvents,
+} from '../shared/types.ts'
+import { fullSeconds, Game } from './game.ts'
+import { handleHost } from './host.ts'
 import { isThisMac } from './network.ts'
 import { handlePhones } from './players.ts'
 import { loadGame, saveGame } from './storage.ts'
-import { publicPlayers } from './views.ts'
+import type { CheckedSong } from './songs.ts'
+import { publicPlayers, viewForHost, viewForTv } from './views.ts'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -29,17 +39,18 @@ type Options = {
   /** Plik, w którym zapisujemy graczy i punkty. */
   stateFile: string
   problems: string[]
-  songCount: number
+  songs: CheckedSong[]
 }
 
 /** Składa w całość stronę i Socket.IO na jednym serwerze HTTP. */
-export async function createApp({ dev, cacheName, stateFile, problems, songCount }: Options) {
+export async function createApp({ dev, cacheName, stateFile, problems, songs }: Options) {
   const app = express()
   const http = createServer(app)
   // Serwer co 5 s sprawdza, czy ekran żyje, i czeka 4 s na odpowiedź. Zgaszony telefon
   // jest więc oznaczony jako rozłączony najpóźniej po 9 s.
   const io = new Server(http, { pingInterval: 5000, pingTimeout: 4000 })
   const state = loadGame(stateFile)
+  const game = new Game(state, songs)
 
   // --- Blokada panelu prowadzącego ---
   // Strona /host to pierwsza bramka. Ważniejsza jest druga, przy Socket.IO niżej,
@@ -53,15 +64,11 @@ export async function createApp({ dev, cacheName, stateFile, problems, songCount
     next()
   })
 
-  const host = io.of('/host') as Namespace<{}, HostEvents>
+  const host = io.of('/host') as Namespace<HostRequests, HostEvents>
   host.use((socket, next) => {
     // Adres samego połączenia. Nagłówkom nie ufamy, bo telefon może je podrobić.
     if (isThisMac(socket.request.socket.remoteAddress)) next()
     else next(new Error('Panel działa tylko na Macu prowadzącego'))
-  })
-  host.on('connection', (socket) => {
-    socket.emit('songs', { count: songCount, problems })
-    socket.emit('players', currentPlayers())
   })
 
   // --- Telewizor ---
@@ -69,17 +76,51 @@ export async function createApp({ dev, cacheName, stateFile, problems, songCount
   let joinInfo: JoinInfo | null = null
   tv.on('connection', (socket) => {
     if (joinInfo) socket.emit('join', joinInfo)
-    socket.emit('players', currentPlayers())
+    socket.emit('state', viewForTv(game, currentPlayers()))
   })
 
   // --- Telefony ---
   const phones = io.of('/') as Namespace<PhoneRequests, PhoneEvents>
-  const { isConnected } = handlePhones(phones, state, (save) => {
-    if (save) saveGame(stateFile, state)
-    tv.emit('players', currentPlayers())
-    host.emit('players', currentPlayers())
+  const { isConnected } = handlePhones(phones, state, (changed) => {
+    if (changed) save()
+    show()
   })
   const currentPlayers = () => publicPlayers(state, isConnected)
+
+  // --- Panel ---
+  handleHost(host, game, () => {
+    save()
+    show()
+  })
+
+  // --- Zapis i pokazywanie zmian ---
+  let shownSecond = 0
+  function show() {
+    const players = currentPlayers()
+    shownSecond = fullSeconds(game.elapsedMs)
+    tv.emit('state', viewForTv(game, players))
+    host.emit('state', viewForHost(game, players, problems))
+  }
+
+  let savedPosition = game.round?.position
+  function save() {
+    game.settleClock()
+    savedPosition = game.round?.position
+    saveGame(stateFile, state)
+  }
+
+  // Zegar gry. Zagląda 10 razy na sekundę, ale wysyła i zapisuje tylko wtedy,
+  // gdy minęła kolejna pełna sekunda.
+  const ticker = setInterval(() => {
+    if (game.checkPanel() || fullSeconds(game.elapsedMs) !== shownSecond) {
+      save()
+      show()
+    }
+  }, 100)
+  // Przewijanie na pauzie nie rusza zegara, więc pozycję filmu zapisujemy osobno.
+  const positionSaver = setInterval(() => {
+    if (game.round?.position !== savedPosition) save()
+  }, 1000)
 
   // --- Strona ---
   let closePages = async () => {}
@@ -110,6 +151,8 @@ export async function createApp({ dev, cacheName, stateFile, problems, songCount
       tv.emit('join', info)
     },
     async close() {
+      clearInterval(ticker)
+      clearInterval(positionSaver)
       await closePages()
       await io.close()
     },

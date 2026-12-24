@@ -16,7 +16,7 @@ if (!(await isPortFree(PORT))) {
 }
 
 const { songs, problems } = checkSongs(songList)
-const app = await createApp({ dev, cacheName: `gra-${PORT}`, stateFile, problems, songCount: songs.length })
+const app = await createApp({ dev, cacheName: `gra-${PORT}`, stateFile, problems, songs })
 
 app.http.on('error', (error) => {
   console.error(error)

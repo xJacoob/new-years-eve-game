@@ -1,0 +1,45 @@
+import type { Namespace, Socket } from 'socket.io'
+import type { HostEvents, HostRequests, PlayerReport } from '../shared/types.ts'
+import type { Game } from './game.ts'
+
+/**
+ * Obsługuje panel prowadzącego. Steruje zawsze tylko jedno okno, to otwarte ostatnio.
+ * Dwa okna grałyby muzykę podwójnie i przeczyłyby sobie w meldunkach.
+ */
+export function handleHost(
+  hosts: Namespace<HostRequests, HostEvents>,
+  game: Game,
+  onChange: () => void,
+) {
+  let active: Socket<HostRequests, HostEvents> | null = null
+
+  hosts.on('connection', (socket) => {
+    active?.emit('replaced')
+    active?.disconnect()
+    active = socket
+    game.pause() // nowe okno jeszcze niczego nie odtwarza
+    onChange()
+
+    /** Wykonuje polecenie, jeśli przyszło z aktywnego okna, i odświeża ekrany po zmianie. */
+    const act = (action: () => boolean) => {
+      if (socket === active && action()) onChange()
+    }
+
+    socket.on('start', () => act(() => game.start()))
+    socket.on('play', () => act(() => game.play()))
+    socket.on('pause', () => act(() => game.pause()))
+    socket.on('report', (report) => act(() => isReport(report) && game.report(report)))
+
+    socket.on('disconnect', () => {
+      if (socket !== active) return
+      active = null
+      if (game.pause()) onChange()
+    })
+  })
+}
+
+const isReport = (report: PlayerReport | undefined) =>
+  typeof report?.videoId === 'string' &&
+  typeof report.playing === 'boolean' &&
+  Number.isFinite(report.position) &&
+  report.position >= 0

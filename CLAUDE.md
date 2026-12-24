@@ -56,6 +56,9 @@ Stack: TypeScript, React, Vite, Tailwind, Motion, Node.js, Socket.IO.
   i blokada `/host` przestałaby działać.
 - Muzyka gra tylko z panelu prowadzącego przez YouTube IFrame API. Odtwarzacza nie wolno niczym
   zasłaniać (wymóg YouTube), min. 200×200 px.
+- Safari włącza dźwięk tylko w bezpośredniej reakcji na kliknięcie. `playVideo()` musi paść od razu
+  w obsłudze kliknięcia, a nie dopiero po odpowiedzi serwera (`playNow` w `useMusic.ts`).
+- Zmiany w odtwarzaczu sprawdzaj na prawdziwym YouTube w Chrome i w WebKit.
 - Telefony łączą się po `http://`, więc nie działają tam API wymagające HTTPS, np.
   `crypto.randomUUID` i Wake Lock.
 - Każdy egzemplarz Vite musi mieć własny `cacheName` (patrz `server/app.ts`). Wspólny folder
