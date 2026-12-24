@@ -66,13 +66,19 @@ export type Answer = {
   points: number
 }
 
-export type TvState = PublicRound & { players: PublicPlayer[] }
+/** Jakość obrazu na telewizorze. auto: wysoka, a gdy Mac nie nadąża, niska. */
+export type TvQuality = 'auto' | 'high' | 'low'
+
+export type TvState = PublicRound & {
+  players: PublicPlayer[]
+  /** Czy odtwarzacz ma teraz grać. Po odsłonięciu muzyka gra dalej, choć punkty stoją. */
+  musicOn: boolean
+  quality: TvQuality
+}
 
 export type HostState = TvState & {
   problems: string[]
   song: { videoId: string; title: string; artist: string; position: number } | null
-  /** Czy odtwarzacz ma teraz grać. Po odsłonięciu muzyka gra dalej, choć punkty stoją. */
-  musicOn: boolean
   /** Decyzja, którą można cofnąć. */
   undo: { kind: 'correct' | 'wrong'; name: string } | null
 }
@@ -82,6 +88,8 @@ export type PublicPlayer = {
   id: string
   name: string
   score: number
+  /** Stały numer pulpitu. Od niego zależy kolor i wygląd ludzika. */
+  seat: number
   /** Miejsce w rankingu. Przy remisie takie samo. */
   place: number
   connected: boolean
@@ -165,5 +173,6 @@ export type HostRequests = {
   adjust: (playerId: string, points: number) => void
   removePlayer: (playerId: string) => void
   newGame: (keepPlayers: boolean) => void
+  setTvQuality: (quality: TvQuality) => void
   getSongs: (reply: (songs: SongToCheck[]) => void) => void
 }

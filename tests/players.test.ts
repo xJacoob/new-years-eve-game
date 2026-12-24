@@ -36,7 +36,7 @@ function screen(channel: string) {
   const socket = connect(channel)
   socket.onAny((...message) => messages.push(message))
   socket.on('state', (state) => (players = state.players))
-  return { messages, players: () => players }
+  return { socket, messages, players: () => players }
 }
 
 beforeEach(async () => {
@@ -50,6 +50,39 @@ afterEach(async () => {
 })
 
 const tokenOf = (reply: JoinReply) => (reply.ok ? reply.token : expect.fail(reply.error))
+
+describe('miejsca przy pulpitach', () => {
+  const seats = (players: PublicPlayer[]) =>
+    Object.fromEntries(players.map((player) => [player.name, player.seat]))
+
+  it('nie zmieniają się po powrocie ani restarcie, a zwolnione dostaje następna osoba', async () => {
+    const tv = screen('/tv')
+    const host = screen('/host')
+    const [ania, bartek, celina] = [await phone(), await phone(), await phone()]
+    await ania.join('Ania')
+    const token = tokenOf(await bartek.join('Bartek'))
+    await celina.join('Celina')
+    await vi.waitFor(() => expect(seats(tv.players())).toEqual({ Ania: 0, Bartek: 1, Celina: 2 }))
+
+    // Ranking zmienia kolejność listy, ale nie pulpity.
+    host.socket.emit('adjust', tv.players().find((p) => p.name === 'Celina')!.id, 500)
+    await vi.waitFor(() => expect(tv.players()[0]!.name).toBe('Celina'))
+    expect(seats(tv.players())).toEqual({ Ania: 0, Bartek: 1, Celina: 2 })
+
+    host.socket.emit('removePlayer', tv.players().find((p) => p.name === 'Ania')!.id)
+    await vi.waitFor(() => expect(tv.players()).toHaveLength(2))
+    await (await phone()).join('Darek')
+    await vi.waitFor(() => expect(seats(tv.players())).toEqual({ Bartek: 1, Celina: 2, Darek: 0 }))
+
+    await app.close()
+    await startServer()
+    const after = screen('/tv')
+    expect((await phone(token)).me).toMatchObject({ name: 'Bartek' })
+    await vi.waitFor(() =>
+      expect(seats(after.players())).toEqual({ Bartek: 1, Celina: 2, Darek: 0 }),
+    )
+  })
+})
 
 describe('telefony', () => {
   it('9 osób dołącza naraz i widać je na telewizorze', async () => {

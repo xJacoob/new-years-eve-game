@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { Phase, PlayerReport } from '../shared/types.ts'
+import type { Phase, PlayerReport, TvQuality } from '../shared/types.ts'
 import type { CheckedSong } from './songs.ts'
 
 // Zasady gry bez sieci i bez plików. Dzięki temu łatwo je testować.
@@ -11,6 +11,8 @@ export type Player = {
   token: string
   name: string
   score: number
+  /** Numer pulpitu na telewizorze. Nie zmienia się, choć ranking tak. */
+  seat: number
 }
 
 /** Stan jednej piosenki. Każda ma swój, więc można do niej wrócić. */
@@ -48,6 +50,7 @@ export type GameState = {
   /** Czy po odsłonięciu odpowiedzi muzyka ma grać dalej. */
   musicAfterReveal: boolean
   undo: Undo | null
+  tvQuality: TvQuality
 }
 
 export type JoinResult = { ok: true; player: Player } | { ok: false; error: string }
@@ -62,7 +65,18 @@ export const newGame = (): GameState => ({
   rounds: {},
   musicAfterReveal: false,
   undo: null,
+  tvQuality: 'auto',
 })
+
+/** Najniższy wolny numer pulpitu. */
+export function freeSeat(players: Pick<Player, 'seat'>[]) {
+  let seat = 0
+  while (players.some((player) => player.seat === seat)) seat++
+  return seat
+}
+
+export const isTvQuality = (value: unknown): value is TvQuality =>
+  value === 'auto' || value === 'high' || value === 'low'
 
 export const newRound = (position = 0): Round => ({
   elapsedMs: 0,
@@ -195,7 +209,14 @@ export class Game {
   reset(keepPlayers: boolean) {
     this.stopClock()
     const players = keepPlayers ? this.state.players.map((p) => ({ ...p, score: 0 })) : []
-    Object.assign(this.state, newGame(), { players })
+    Object.assign(this.state, newGame(), { players, tvQuality: this.state.tvQuality })
+    return true
+  }
+
+  /** Jakość obrazu na telewizorze. Nie ma wpływu na przebieg gry. */
+  setTvQuality(quality: TvQuality) {
+    if (!isTvQuality(quality) || quality === this.state.tvQuality) return false
+    this.state.tvQuality = quality
     return true
   }
 
@@ -399,7 +420,13 @@ export function joinByName(
     return { ok: true, player: existing }
   }
 
-  const player: Player = { id: randomUUID(), token: randomUUID(), name, score: 0 }
+  const player: Player = {
+    id: randomUUID(),
+    token: randomUUID(),
+    name,
+    score: 0,
+    seat: freeSeat(state.players),
+  }
   state.players.push(player)
   return { ok: true, player }
 }

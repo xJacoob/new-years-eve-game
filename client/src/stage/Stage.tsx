@@ -1,5 +1,5 @@
-import { Canvas, useThree } from '@react-three/fiber'
-import { Suspense, use, useEffect, useState, type ReactNode } from 'react'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { Suspense, use, useEffect, useRef, useState, type ReactNode } from 'react'
 import { NeutralToneMapping, PMREMGenerator } from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { Balloons } from './Balloons.tsx'
@@ -21,13 +21,17 @@ type Props = {
   progress: number
   /** Gracze i wszystko, co dzieje się na scenie. */
   children?: ReactNode
+  /** Karta graficzna przestała rysować. */
+  onLost?: () => void
+  /** Mac nie nadąża z rysowaniem. */
+  onSlow?: () => void
 }
 
 /** Najwyżej tyle wierszy obrazu rysujemy, także na telewizorze 4K. */
 const LINES: Record<Quality, number> = { high: 1080, low: 720 }
 
 /** Cała scena 3D na całe okno. */
-export function Stage({ quality, shot, screen, progress, children }: Props) {
+export function Stage({ quality, shot, screen, progress, children, onLost, onSlow }: Props) {
   const height = useWindowHeight()
   return (
     <Canvas
@@ -38,6 +42,7 @@ export function Stage({ quality, shot, screen, progress, children }: Props) {
       camera={{ near: 0.1, far: 90 }}
     >
       <color attach="background" args={[COLORS.night]} />
+      <Watch onLost={onLost} onSlow={onSlow} />
       <Suspense fallback={null}>
         <WhenFontReady>
           <Lights />
@@ -57,6 +62,38 @@ export function Stage({ quality, shot, screen, progress, children }: Props) {
       </Suspense>
     </Canvas>
   )
+}
+
+const SLOW_FPS = 40
+const SLOW_SECONDS = 5
+
+/** Pilnuje, czy scena działa i czy jest płynna. */
+function Watch({ onLost, onSlow }: Pick<Props, 'onLost' | 'onSlow'>) {
+  const canvas = useThree((state) => state.gl.domElement)
+  useEffect(() => {
+    if (!onLost) return
+    canvas.addEventListener('webglcontextlost', onLost)
+    return () => canvas.removeEventListener('webglcontextlost', onLost)
+  }, [canvas, onLost])
+
+  // Pierwsze sekundy pomijamy, bo scena dopiero się ładuje.
+  const sample = useRef({ time: -3, frames: 0 })
+  useFrame((_, delta) => {
+    const now = sample.current
+    // Długa przerwa to ukryte okno, a nie wolny Mac.
+    if (delta > 1) {
+      now.time = 0
+      now.frames = 0
+      return
+    }
+    now.time += delta
+    if (now.time > 0) now.frames++
+    if (now.time < SLOW_SECONDS) return
+    if (now.frames / now.time < SLOW_FPS) onSlow?.()
+    now.time = 0
+    now.frames = 0
+  })
+  return null
 }
 
 function WhenFontReady({ children }: { children: ReactNode }) {

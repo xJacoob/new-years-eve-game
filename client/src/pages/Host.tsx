@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Socket } from 'socket.io-client'
-import type { HostEvents, HostRequests, HostState, Phase } from '../../../shared/types.ts'
+import type { HostEvents, HostRequests, HostState, Phase, TvQuality } from '../../../shared/types.ts'
 import { Button, SmallButton } from '../Button.tsx'
 import { ConnectionBadge } from '../ConnectionBadge.tsx'
 import { LinkCheck } from '../LinkCheck.tsx'
@@ -77,6 +77,12 @@ export function Host() {
     </main>
   )
 }
+
+const QUALITIES: [TvQuality, string][] = [
+  ['auto', 'Automatyczna'],
+  ['high', 'Wysoka'],
+  ['low', 'Niska'],
+]
 
 /** Fazy, w których nie trwa żadna runda, więc można bezpiecznie sprawdzać linki. */
 const BETWEEN_ROUNDS: Phase[] = ['lobby', 'ready', 'revealed', 'podium']
@@ -334,6 +340,18 @@ function GamePanel(props: {
             )
           }
         />
+        <fieldset disabled={!connected} className="flex flex-wrap items-center gap-2">
+          <legend className="mb-2 text-xl font-bold">Jakość obrazu na telewizorze</legend>
+          {QUALITIES.map(([quality, label]) => (
+            <SmallButton
+              key={quality}
+              aria-pressed={state?.quality === quality}
+              onClick={() => socket.emit('setTvQuality', quality)}
+            >
+              {state?.quality === quality ? `✓ ${label}` : label}
+            </SmallButton>
+          ))}
+        </fieldset>
       </aside>
     </div>
   )

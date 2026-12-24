@@ -1,4 +1,6 @@
+import type { Answer, PublicPlayer } from '../../../shared/types.ts'
 import { fitFont, font, paint } from './canvas.ts'
+import { lookOf } from './looks.ts'
 import { COLORS } from './theme.ts'
 
 export const SCREEN_WIDTH = 2048
@@ -8,16 +10,29 @@ export const SCREEN_HEIGHT = 640
 const LEFT = 92
 const COLUMN = 400
 
-export type ScreenContent = {
-  songNumber: number
-  songCount: number
-  points: number
-  seconds: number
-  note: string
-}
+export type ScreenContent =
+  | { kind: 'title'; title: string; note: string }
+  | {
+      kind: 'round'
+      songNumber: number
+      songCount: number
+      points: number
+      seconds: number
+      note: string
+      answering: string | null
+    }
+  | { kind: 'answer'; answer: Answer }
+  | { kind: 'ranking'; left: string; right: string; players: PublicPlayer[] }
 
-/** Rysuje cały ekran sceny. Prawdziwego tytułu tu nie ma: serwer wysyła go dopiero po odsłonięciu. */
-export function drawScreen(ctx: CanvasRenderingContext2D, content: ScreenContent) {
+/**
+ * Rysuje cały ekran sceny. Tytuł i okładka są tylko w `answer`, a to serwer wysyła dopiero
+ * po odsłonięciu. W trakcie rundy jest tu wyłącznie stała atrapa.
+ */
+export function drawScreen(
+  ctx: CanvasRenderingContext2D,
+  content: ScreenContent,
+  cover: HTMLImageElement | null,
+) {
   const w = SCREEN_WIDTH
   const h = SCREEN_HEIGHT
   ctx.save()
@@ -42,11 +57,31 @@ export function drawScreen(ctx: CanvasRenderingContext2D, content: ScreenContent
     ctx.lineTo(x + h * 0.6, 0)
     ctx.stroke()
   }
-
   ctx.textBaseline = 'alphabetic'
-  ctx.textAlign = 'left'
   ctx.fillStyle = COLORS.white
+
+  if (content.kind === 'title') drawTitle(ctx, content)
+  else if (content.kind === 'round') drawRound(ctx, content)
+  else if (content.kind === 'answer') drawAnswer(ctx, content.answer, cover)
+  else drawRanking(ctx, content)
+  ctx.restore()
+}
+
+type Content<Kind> = Extract<ScreenContent, { kind: Kind }>
+
+function drawTitle(ctx: CanvasRenderingContext2D, { title, note }: Content<'title'>) {
+  ctx.textAlign = 'center'
+  fitFont(ctx, title, SCREEN_WIDTH - 240, 290, 900)
+  ctx.fillText(title, SCREEN_WIDTH / 2, 372)
+  ctx.fillStyle = COLORS.bulb
+  fitFont(ctx, note, SCREEN_WIDTH - 240, 118, 700)
+  ctx.fillText(note, SCREEN_WIDTH / 2, 530)
+}
+
+function drawRound(ctx: CanvasRenderingContext2D, content: Content<'round'>) {
+  const w = SCREEN_WIDTH
   // Lewa kolumna kończy się przed licznikiem, także przy "40/40" i czterech cyfrach.
+  ctx.textAlign = 'left'
   ctx.font = font(84, 700)
   ctx.fillText('Piosenka', LEFT, 132)
   const number = `${content.songNumber}/${content.songCount}`
@@ -54,15 +89,116 @@ export function drawScreen(ctx: CanvasRenderingContext2D, content: ScreenContent
   ctx.fillText(number, LEFT, 296)
   ctx.drawImage(hiddenTitle(), LEFT - 50, 318, COLUMN + 100, 262)
 
-  drawBulbNumber(ctx, content.points, w / 2, 348)
+  const { answering, points } = content
+  drawBulbNumber(ctx, points, w / 2, answering ? 292 : 348)
 
   ctx.textAlign = 'right'
   ctx.fillStyle = COLORS.white
   ctx.font = font(270)
-  ctx.fillText(`${content.seconds} s`, w - 100, 370)
-  fitFont(ctx, content.note, COLUMN, 116, 700)
-  ctx.fillText(content.note, w - 100, 510)
-  ctx.restore()
+  ctx.fillText(`${content.seconds} s`, w - LEFT, answering ? 320 : 370)
+  if (!answering) {
+    fitFont(ctx, content.note, COLUMN, 116, 700)
+    ctx.fillText(content.note, w - LEFT, 510)
+    return
+  }
+  // Złoty pas: kto odpowiada i o ile gra.
+  ctx.fillStyle = COLORS.gold
+  ctx.fillRect(0, 470, w, SCREEN_HEIGHT)
+  ctx.fillStyle = COLORS.night
+  ctx.textAlign = 'center'
+  const text = `${answering} gra o ${points} punktów`
+  fitFont(ctx, text, w - 200, 136, 900)
+  ctx.fillText(text, w / 2, 590)
+}
+
+function drawAnswer(ctx: CanvasRenderingContext2D, answer: Answer, cover: HTMLImageElement | null) {
+  const x = LEFT
+  const y = 96
+  const width = 760
+  const height = (width * 9) / 16
+  if (cover) {
+    ctx.save()
+    panel(ctx, x, y, width, height, 28)
+    ctx.clip()
+    // Miniatura YouTube ma proporcje 4:3 z czarnymi pasami. Bierzemy sam środek.
+    const cut = Math.min(cover.naturalHeight, (cover.naturalWidth * 9) / 16)
+    const top = (cover.naturalHeight - cut) / 2
+    ctx.drawImage(cover, 0, top, cover.naturalWidth, cut, x, y, width, height)
+    ctx.restore()
+  }
+  const left = cover ? x + width + 64 : x
+  const room = SCREEN_WIDTH - left - LEFT
+  ctx.textAlign = 'left'
+  const lines = wrap(ctx, answer.title, room, 140)
+  const size = lines.length > 1 ? 118 : 168
+  let line = lines.length > 1 ? 180 : 236
+  for (const text of lines) {
+    fitFont(ctx, text, room, size, 900)
+    ctx.fillText(text, left, line)
+    line += size * 0.98
+  }
+  ctx.fillStyle = COLORS.bulb
+  fitFont(ctx, answer.artist, room, 96, 700)
+  ctx.fillText(answer.artist, left, line)
+
+  const result = answer.winner ? `${answer.winner}: +${answer.points} punktów` : 'Nikt nie zgadł'
+  ctx.fillStyle = answer.winner ? COLORS.gold : COLORS.white
+  fitFont(ctx, result, room, 112, 900)
+  ctx.fillText(result, left, 548)
+}
+
+/** Wszyscy gracze w trzech kolumnach, żeby wiersze były duże. */
+function drawRanking(ctx: CanvasRenderingContext2D, { left, right, players }: Content<'ranking'>) {
+  const w = SCREEN_WIDTH
+  // Środek górnej krawędzi zasłania zegar, więc napisy są po bokach.
+  ctx.textAlign = 'left'
+  fitFont(ctx, left, 770, 80, 700)
+  ctx.fillText(left, LEFT, 112)
+  ctx.textAlign = 'right'
+  ctx.fillStyle = COLORS.gold
+  fitFont(ctx, right, 770, 80, 900)
+  ctx.fillText(right, w - LEFT, 112)
+
+  const rows = Math.max(3, Math.ceil(players.length / 3))
+  const gap = 18
+  const width = (w - 2 * 70 - 2 * gap) / 3
+  const height = (SCREEN_HEIGHT - 150 - 48 - (rows - 1) * gap) / rows
+  const size = height * 0.82
+  players.forEach((player, i) => {
+    const x = 70 + Math.floor(i / rows) * (width + gap)
+    const y = 146 + (i % rows) * (height + gap)
+    const first = player.place === 1
+    ctx.fillStyle = first ? COLORS.gold : 'rgba(4, 8, 40, 0.62)'
+    panel(ctx, x, y, width, height, 24)
+    ctx.fill()
+    // Pasek w kolorze gracza łączy wiersz z ludzikiem.
+    ctx.fillStyle = lookOf(player.seat).color
+    panel(ctx, x + 12, y + 14, 16, height - 28, 8)
+    ctx.fill()
+    const base = y + height / 2 + size * 0.34
+    ctx.fillStyle = first ? COLORS.night : COLORS.white
+    ctx.textAlign = 'right'
+    ctx.font = font(size, 900)
+    const score = String(player.score)
+    ctx.fillText(score, x + width - 24, base)
+    const place = `${player.place}.`
+    const nameLeft = x + 48 + ctx.measureText('9. ').width
+    const room = x + width - 48 - ctx.measureText(score).width - nameLeft
+    ctx.textAlign = 'left'
+    ctx.fillText(place, x + 44, base)
+    fitFont(ctx, player.name, room, size, 700)
+    ctx.fillText(player.name, nameLeft, base)
+  })
+}
+
+/** Dzieli za długi tekst na dwie linie, na spacji blisko środka. */
+function wrap(ctx: CanvasRenderingContext2D, text: string, room: number, size: number) {
+  ctx.font = font(size, 900)
+  if (ctx.measureText(text).width <= room) return [text]
+  const spaces = [...text.matchAll(/ /g)].map((match) => match.index)
+  const middle = text.length / 2
+  const at = spaces.sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle))[0]
+  return at === undefined ? [text] : [text.slice(0, at), text.slice(at + 1)]
 }
 
 function panel(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {

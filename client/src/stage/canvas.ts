@@ -4,7 +4,7 @@ import { CanvasTexture, SRGBColorSpace } from 'three'
 
 // Rysowanie napisów i wzorów na zwykłym płótnie 2D, które potem trafia na obiekty 3D.
 
-const FAMILY = 'Sofia Sans Extra Condensed'
+export const FAMILY = 'Sofia Sans Extra Condensed'
 export const font = (size: number, weight = 800) => `${weight} ${size}px "${FAMILY}", sans-serif`
 
 /**

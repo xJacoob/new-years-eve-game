@@ -25,6 +25,7 @@ function publicPlayers(game: Game, isConnected: IsConnected): PublicPlayer[] {
       id: player.id,
       name: player.name,
       score: player.score,
+      seat: player.seat,
       place: placeOf(game, player),
       connected: isConnected(player.id),
       locked: locked.includes(player.id),
@@ -64,6 +65,8 @@ function publicRound(game: Game): PublicRound {
 export const viewForTv = (game: Game, isConnected: IsConnected): TvState => ({
   ...publicRound(game),
   players: publicPlayers(game, isConnected),
+  musicOn: game.musicOn,
+  quality: game.state.tvQuality,
 })
 
 export function viewForHost(game: Game, isConnected: IsConnected, problems: string[]): HostState {
@@ -80,7 +83,6 @@ export function viewForHost(game: Game, isConnected: IsConnected, problems: stri
           position: round?.position ?? 0,
         }
       : null,
-    musicOn: game.musicOn,
     undo: state.undo && undone ? { kind: state.undo.kind, name: undone.name } : null,
   }
 }

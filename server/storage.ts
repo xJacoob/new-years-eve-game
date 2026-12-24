@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import type { Phase } from '../shared/types.ts'
-import { newGame, newRound, type GameState } from './game.ts'
+import { freeSeat, isTvQuality, newGame, newRound, type GameState, type Player } from './game.ts'
 
 /** Wczytuje zapisaną grę. Gdy pliku nie ma, zaczyna nową. */
 export function loadGame(file: string): GameState {
@@ -14,7 +14,10 @@ export function loadGame(file: string): GameState {
         id,
         { ...newRound(), ...round },
       ])
-      return { ...newGame(), ...data, rounds: Object.fromEntries(rounds) }
+      const state: GameState = { ...newGame(), ...data, rounds: Object.fromEntries(rounds) }
+      state.players = withSeats(state.players)
+      if (!isTvQuality(state.tvQuality)) state.tvQuality = 'auto'
+      return state
     }
     throw new Error('nieznany format')
   } catch (error) {
@@ -36,6 +39,17 @@ export function saveGame(file: string, state: GameState) {
   const temporary = `${file}.tmp`
   writeFileSync(temporary, JSON.stringify(state, null, 2))
   renameSync(temporary, file)
+}
+
+/** Zapis sprzed sceny 3D nie ma numerów pulpitów. Brakujące i powtórzone nadajemy od nowa. */
+function withSeats(players: Player[]) {
+  const seated: Player[] = []
+  for (const player of players) {
+    const valid = Number.isInteger(player.seat) && player.seat >= 0
+    const taken = seated.some(({ seat }) => seat === player.seat)
+    seated.push(valid && !taken ? player : { ...player, seat: freeSeat([...seated, ...players]) })
+  }
+  return seated
 }
 
 const PHASES: unknown[] = [
