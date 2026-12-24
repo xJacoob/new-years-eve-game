@@ -1,0 +1,57 @@
+# Instrukcja na wieczór
+
+## Dzień wcześniej, najlepiej w miejscu imprezy
+
+1. Wklej piosenki do `songs.ts`.
+2. Uruchom grę (komendy niżej), otwórz panel i kliknij **Sprawdź linki**. Popraw niedziałające,
+   zatrzymaj grę przez `Ctrl+C` i uruchom ją ponownie.
+3. Dołącz telefonem przez Wi-Fi, które będzie na imprezie. Jeśli strona się nie otwiera, zobacz
+   „Gdy coś nie działa”.
+4. W Safari ustaw: Safari → Ustawienia → Witryny → Autoodtwarzanie → localhost → **Zezwalaj na całe
+   autoodtwarzanie**.
+
+## Start
+
+Podłącz Maca do prądu i do telewizora. W terminalu wpisz:
+
+```
+cd "/Users/kuba_kos/Documents/NewYear'sEveGame"
+npm run impreza
+```
+
+1. **Telewizor jako osobny ekran:** Ustawienia systemowe → Ekrany → „Użyj jako: Rozszerzony ekran”.
+   Przy kopii ekranu goście zobaczą panel z odpowiedziami.
+2. Na telewizor przeciągnij okno http://localhost:3000/tv i włącz pełny ekran (`Ctrl+Cmd+F`).
+3. Na ekranie Maca otwórz http://localhost:3000/host. Okno musi być widoczne, nie zminimalizowane.
+4. Dźwięk: Ustawienia systemowe → Dźwięk → wybierz telewizor albo głośnik.
+5. Włącz tryb skupienia, żeby powiadomienia nie wyskakiwały na telewizorze.
+6. Kliknij **Nowa gra → Usuń też graczy**, żeby skasować wyniki z testów.
+7. Goście skanują kod. Poproś, żeby wydłużyli czas wygaszania ekranu w telefonie.
+8. Gdy wszyscy są na liście, kliknij **Rozpocznij grę**.
+
+## Każda piosenka
+
+1. **Start**. Punkty spadają z 1000 o 40 na sekundę, najniżej do 100.
+2. Ktoś się zgłasza, muzyka staje. Gracz mówi tytuł i wykonawcę.
+3. **Dobrze** albo **Źle**. Po pomyłce kliknij **Cofnij ostatnią decyzję**.
+4. Nikt nie wie: **Pokaż odpowiedź**.
+5. **Następna →**, a po ostatniej **Zakończ i pokaż podium**.
+
+## Gdy coś nie działa
+
+| Problem | Co zrobić |
+|---|---|
+| Telefon nie otwiera strony | To samo Wi-Fi co Mac, wyłączony VPN i dane komórkowe. Sieć dla gości często blokuje takie połączenia, wtedy użyj zwykłej sieci. |
+| Żaden telefon się nie łączy | Włącz hotspot w jednym telefonie i podłącz do niego Maca oraz resztę. Kod QR na telewizorze sam się zmieni. |
+| Adres na telewizorze jest zły | Zatrzymaj grę i podaj adres Maca: `HOST_IP=192.168.1.20 npm run impreza` |
+| Telefon się rozładował | W panelu kliknij przy tym graczu **Odpowiada**, gdy muzyka gra. |
+| Gracz ma inny telefon | Niech wpisze to samo imię. Odzyska punkty, jeśli stary telefon jest rozłączony. |
+| Nie ma dźwięku | Kliknij odtwarzanie w samym odtwarzaczu. Sprawdź wyjście dźwięku w Macu. |
+| Reklama w odtwarzaczu | Poczekaj albo ją pomiń. |
+| Piosenka się nie odtwarza | Kliknij **Następna →**. |
+| Panel albo telewizor się zawiesił | Odśwież stronę. Punkty są na serwerze. |
+| Serwer się wyłączył | Wpisz jeszcze raz `npm run impreza`. Gra wróci do tego samego miejsca, a piosenka będzie na pauzie. |
+| „Port 3000 jest zajęty” | Gra działa już w innym oknie terminala. Zamknij ją tam przez `Ctrl+C`. |
+
+Nie zamykaj pokrywy Maca. Komenda chroni przed uśpieniem z bezczynności, ale nie przed zamknięciem
+pokrywy.

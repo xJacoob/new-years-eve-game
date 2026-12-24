@@ -6,6 +6,7 @@
     "dev": "tsx watch --clear-screen=false server/index.ts",
     "build": "vite build",
     "start": "NODE_ENV=production tsx server/index.ts",
+    "impreza": "vite build --logLevel warn && NODE_ENV=production caffeinate -dims tsx server/index.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

@@ -74,6 +74,8 @@ Stack: TypeScript, React, Vite, Tailwind, Motion, Node.js, Socket.IO.
 ## Komendy
 
 - `npm run dev`: gra w trybie pracy, odświeża się po zmianach w plikach
+- `npm run impreza`: wersja na wieczór. Buduje stronę, startuje serwer i nie pozwala Macowi zasnąć.
+  Po zmianie `songs.ts` trzeba ją uruchomić ponownie
 - `npm run build` i `npm start`: gotowa wersja
 - `npm test`: testy zasad
 - `npm run typecheck`: sprawdzenie typów

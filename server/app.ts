@@ -105,7 +105,12 @@ export async function createApp({ dev, cacheName, stateFile, problems, songs }: 
   function save() {
     game.settleClock()
     savedPosition = game.round?.position
-    saveGame(stateFile, state)
+    try {
+      saveGame(stateFile, state)
+    } catch (error) {
+      // Np. pełny dysk. Gra toczy się dalej z pamięci, tylko nie przetrwa restartu.
+      console.error(`  ! Nie udało się zapisać gry: ${(error as Error).message}`)
+    }
   }
 
   // Zegar gry. Zagląda 10 razy na sekundę, ale wysyła i zapisuje tylko wtedy,
