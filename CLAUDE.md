@@ -1,0 +1,72 @@
+# Sylwestrowa gra w zgadywanie piosenek
+
+Gra dla ok. 9 osób. Serwer działa na Macu prowadzącego, telefony łączą się przez to samo Wi-Fi.
+Stack: TypeScript, React, Vite, Tailwind, Motion, Node.js, Socket.IO.
+
+## Sposób pracy
+
+- Rozmawiaj po polsku. Tłumacz, co robisz i dlaczego, bo użytkownik chce się uczyć.
+- Pracuj małymi etapami. Po każdym powiedz, jak go przetestować, i poczekaj na OK.
+- Commit po każdym działającym etapie, dopiero po OK użytkownika.
+- Najpierw działanie z prostym, czytelnym wyglądem. Oprawa graficzna to osobny, ostatni etap.
+- Folder projektu ma apostrof w nazwie (`NewYear'sEveGame`). Zawsze cytuj ścieżki w komendach.
+
+## Ekrany
+
+1. **Telewizor `/tv`** (drugie okno na Macu): link i kod QR, wszyscy gracze z punktami, rozmyta
+   okładka i tytuł, numer piosenki (np. 7/40), kto odpowiada. Duży licznik punktów spada na żywo,
+   obok widać, ile sekund gra piosenka. Po zgłoszeniu licznik staje i pokazuje, o ile punktów gra
+   ta osoba. Po każdej piosence odpowiedź i ranking wszystkich, na koniec podium.
+2. **Telefon `/`**: imię, duży przycisk „Zgłoś się” i stan: czekaj, odpowiadasz, zablokowany.
+3. **Prowadzący `/host`** (tylko z tego Maca): tytuł i wykonawca, widoczny odtwarzacz YouTube,
+   start/stop, poprzednia/następna, przewijanie o 5 i 10 s, „Dobrze”, „Źle”, „Pokaż odpowiedź”,
+   ręczny wybór odpowiadającego gracza, „Cofnij ostatnią decyzję”, ręczna korekta punktów,
+   „Nowa gra”, „Usuń gracza”, „Zakończ i pokaż podium”.
+
+## Zasady gry
+
+- Punkty: `max(100, 1000 − 40 × pełne sekundy grania)`, czyli skokowo 1000, 960, 920…
+- Punkty spadają tylko, gdy muzyka faktycznie gra. Przewijanie ich nie zmienia.
+- Zgłosić się można tylko podczas grania. Pierwsze zgłoszenie, które dotrze do serwera,
+  zatrzymuje muzykę i punkty oraz blokuje resztę.
+- Prowadzący może sam wybrać odpowiadającego gracza (gdy nie działa mu telefon). Działa to
+  dokładnie jak zgłoszenie, także dla rozłączonego gracza.
+- Gracz odpowiada na głos. O wyniku decyduje prowadzący.
+- **Dobrze:** gracz dostaje pozostałe punkty, pokazuje się odpowiedź i ranking.
+- **Źle:** gracz jest zablokowany do końca tej piosenki, bez utraty punktów, muzyka gra dalej.
+- **Pokaż odpowiedź:** nikt nie dostaje punktów.
+- **Cofnij ostatnią decyzję** („Dobrze” lub „Źle”): wraca chwila sprzed kliknięcia, z punktami
+  i blokadami. Zgłoszenie złożone po pomyłce przepada, ręczne korekty punktów zostają. Działa do
+  następnej decyzji, „Pokaż odpowiedź” lub zmiany piosenki.
+- Po odsłonięciu muzyka gra dalej, ale punkty nie spadają.
+- „Następna” ładuje piosenkę i czeka na start.
+- Do odsłoniętej piosenki można wrócić, ale nie można zdobyć w niej punktów drugi raz.
+- Remis daje to samo miejsce.
+- Po rozłączeniu lub odświeżeniu gracz wraca z tym samym imieniem i punktami. Stan gry przetrwa
+  restart serwera (`data/state.json`), a grająca piosenka wraca wtedy jako pauza.
+
+## Zasady techniczne
+
+- Serwer jest jedynym sędzią: trzyma stan, liczy punkty, rozstrzyga kolejność. Ekrany tylko
+  wyświetlają i wysyłają kliknięcia.
+- **Tajemnica:** prawdziwy tytuł, wykonawca, link, ID filmu i okładka nie mogą trafić na TV ani
+  telefony przed odsłonięciem. Zamiast nich stałe, rozmyte atrapy. `client/` nie importuje
+  `songs.ts`.
+- Jeden proces i jeden port (3000). Nie uruchamiaj osobnego serwera Vite: pośredniczyłby w ruchu
+  i blokada `/host` przestałaby działać.
+- Muzyka gra tylko z panelu prowadzącego przez YouTube IFrame API. Odtwarzacza nie wolno niczym
+  zasłaniać (wymóg YouTube), min. 200×200 px.
+- Telefony łączą się po `http://`, więc nie działają tam API wymagające HTTPS, np.
+  `crypto.randomUUID` i Wake Lock.
+- Każdy egzemplarz Vite musi mieć własny `cacheName` (patrz `server/app.ts`). Wspólny folder
+  kończy się błędem 504 i pustą stroną.
+- Gra musi działać w Safari i na iPhone'ach, w trybie dev i po zbudowaniu. Sprawdzaj w WebKit, nie
+  tylko w Chrome. Sam kod 200 nie dowodzi, że strona się wyświetla.
+- Piosenki dodaje użytkownik sam w `songs.ts`. Nie zmieniaj jego listy bez pytania.
+
+## Komendy
+
+- `npm run dev`: gra w trybie pracy, odświeża się po zmianach w plikach
+- `npm run build` i `npm start`: gotowa wersja
+- `npm test`: testy zasad
+- `npm run typecheck`: sprawdzenie typów

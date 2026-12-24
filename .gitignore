@@ -1,0 +1,9 @@
+# Biblioteki - odtwarza je `npm install`
+node_modules/
+# Zbudowana strona - odtwarza ją `npm run build`
+dist/
+# Zapisany stan gry (gracze i punkty)
+data/
+.env
+.idea/
+.DS_Store
