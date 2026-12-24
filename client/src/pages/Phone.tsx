@@ -80,7 +80,7 @@ function BuzzButton(props: { state: PhoneState; connected: boolean; onBuzz: () =
   )
 }
 
-function describe({ status, points, answering }: PhoneState) {
+function describe({ status, points, answering, place, score }: PhoneState) {
   switch (status) {
     case 'buzz':
       return { title: 'Zgłoś się', note: '', color: 'bg-emerald-600' }
@@ -98,6 +98,8 @@ function describe({ status, points, answering }: PhoneState) {
       return { title: 'Brawo!', note: `+${points} pkt`, color: 'bg-emerald-800' }
     case 'revealed':
       return { title: 'Koniec piosenki', note: 'Odpowiedź jest na telewizorze', color: 'bg-slate-800' }
+    case 'podium':
+      return { title: `${place}. miejsce`, note: `Koniec gry. Masz ${score} pkt`, color: 'bg-indigo-800' }
     case 'wait':
       return { title: 'Czekaj', note: 'Zgłosisz się, gdy zagra muzyka', color: 'bg-slate-800' }
   }

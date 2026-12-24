@@ -10,9 +10,11 @@ type Props = {
   answering?: string | null
   /** Dodatkowy przycisk przy graczu, używany w panelu. */
   action?: (player: PublicPlayer) => ReactNode
+  /** Dodatkowy wiersz pod graczem, używany w panelu. */
+  details?: (player: PublicPlayer) => ReactNode
 }
 
-export function PlayerList({ players, large, ranked, answering, action }: Props) {
+export function PlayerList({ players, large, ranked, answering, action, details }: Props) {
   if (players.length === 0) return <p className="text-slate-400">Jeszcze nikogo nie ma.</p>
   return (
     <ul className={large ? 'flex flex-col gap-2 text-3xl' : 'flex flex-col gap-1 text-lg'}>
@@ -25,7 +27,7 @@ export function PlayerList({ players, large, ranked, answering, action }: Props)
         return (
           <li
             key={player.id}
-            className={`flex items-center justify-between gap-4 rounded-lg px-4 py-2 ${
+            className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg px-4 py-2 ${
               player.name === answering ? 'bg-emerald-700' : 'bg-slate-800'
             }`}
           >
@@ -38,6 +40,7 @@ export function PlayerList({ players, large, ranked, answering, action }: Props)
             </span>
             <span className="shrink-0 font-bold tabular-nums">{player.score}</span>
             {action?.(player)}
+            {details?.(player)}
           </li>
         )
       })}

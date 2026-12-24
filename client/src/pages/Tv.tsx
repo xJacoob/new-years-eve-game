@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Answer, JoinInfo, TvEvents, TvState } from '../../../shared/types.ts'
 import { ConnectionBadge } from '../ConnectionBadge.tsx'
+import { Podium } from '../Podium.tsx'
 import { PlayerList } from '../PlayerList.tsx'
 import { useSocket } from '../useSocket.ts'
 
@@ -19,6 +20,7 @@ export function Tv() {
   }, [socket])
 
   const players = state?.players ?? []
+  const ranked = !!state?.answer || state?.phase === 'podium'
 
   return (
     <main className="grid min-h-dvh grid-cols-2 items-center gap-12 p-10">
@@ -34,6 +36,8 @@ export function Tv() {
           )}
           <ConnectionBadge connected={connected} />
         </section>
+      ) : state.phase === 'podium' ? (
+        <Podium players={players} />
       ) : (
         <section className="flex min-w-0 flex-col gap-6">
           <p className="text-3xl font-bold">
@@ -70,9 +74,9 @@ export function Tv() {
       )}
       <section className="flex min-w-0 flex-col gap-4">
         <h2 className="text-3xl font-bold">
-          {state?.answer ? 'Ranking' : `Gracze (${players.length})`}
+          {ranked ? 'Ranking' : `Gracze (${players.length})`}
         </h2>
-        <PlayerList players={players} answering={state?.answering} ranked={!!state?.answer} large />
+        <PlayerList players={players} answering={state?.answering} ranked={ranked} large />
       </section>
     </main>
   )

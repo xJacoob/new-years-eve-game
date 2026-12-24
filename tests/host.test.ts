@@ -98,6 +98,24 @@ it('z 9 zgłoszeń naraz wygrywa dokładnie jedno', async () => {
   expect(tv.state).toMatchObject({ answering: winner.state!.name, running: false, points: 1000 })
 })
 
+it('usunięty gracz wraca na ekran z imieniem i może dołączyć od nowa', async () => {
+  const host = open<HostState>('/host')
+  const [ania, bartek] = [open<PhoneState>('/'), open<PhoneState>('/')]
+  await ania.socket.emitWithAck('join', 'Ania')
+  await bartek.socket.emitWithAck('join', 'Bartek')
+  await vi.waitFor(() => expect(host.state?.players).toHaveLength(2))
+
+  host.socket.emit('removePlayer', host.state!.players.find((p) => p.name === 'Ania')!.id)
+  await vi.waitFor(() => expect(ania.state).toBeNull())
+  expect(bartek.state?.name).toBe('Bartek')
+  expect(await ania.socket.emitWithAck('join', 'Ania')).toMatchObject({ ok: true })
+  await vi.waitFor(() => expect(host.state?.players).toHaveLength(2))
+
+  host.socket.emit('newGame', false)
+  await vi.waitFor(() => expect([ania.state, bartek.state]).toEqual([null, null]))
+  expect(host.state?.players).toEqual([])
+})
+
 it('dziwne meldunki nie psują gry', async () => {
   const host = open<HostState>('/host')
   host.socket.emit('start')

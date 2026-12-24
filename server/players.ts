@@ -42,7 +42,9 @@ export function handlePhones(
 
     socket.on('join', (name, reply) => {
       if (typeof reply !== 'function') return
-      if (playerId) return reply({ ok: false, error: 'Ten telefon jest już w grze.' })
+      if (playerId && state.players.some((player) => player.id === playerId)) {
+        return reply({ ok: false, error: 'Ten telefon jest już w grze.' })
+      }
 
       const result = joinByName(state, name, isConnected)
       if (!result.ok) return reply(result)
@@ -66,6 +68,14 @@ export function handlePhones(
     isConnected,
     /** Wysyła telefonom to, co się u nich zmieniło. */
     show() {
+      // Gracze usunięci w panelu wracają na ekran z imieniem.
+      for (const playerId of connections.keys()) {
+        if (state.players.some((player) => player.id === playerId)) continue
+        phones.to(playerId).emit('state', null)
+        phones.in(playerId).socketsLeave(playerId)
+        connections.delete(playerId)
+        sent.delete(playerId)
+      }
       for (const player of state.players) {
         const view = viewForPhone(game, player)
         const text = JSON.stringify(view)

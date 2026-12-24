@@ -44,6 +44,8 @@ export function useMusic(options: Options) {
   const command = useRef({ at: 0, play: false })
   /** Pozycja, od której film ruszy. Obowiązuje, dopóki nie zaczął grać. */
   const cuedAt = useRef(0)
+  /** Tuż po zmianie piosenki odtwarzacz podaje jeszcze stan i czas poprzedniej. */
+  const switching = useRef(false)
 
   const videoId = options.song?.videoId ?? null
   const { musicOn } = options
@@ -54,12 +56,14 @@ export function useMusic(options: Options) {
 
   function cue(id: string, seconds: number) {
     cuedAt.current = seconds
+    switching.current = true
     noteCommand(false)
     player.current?.cueVideoById({ videoId: id, startSeconds: seconds })
   }
 
   /** Film jest załadowany, ale jeszcze nie ruszył. */
   const notStarted = () => {
+    if (switching.current) return true
     const state = player.current?.getPlayerState()
     return state === PlayerState.Cued || state === PlayerState.Unstarted
   }
@@ -78,6 +82,13 @@ export function useMusic(options: Options) {
     function onStateChange(state: number) {
       clearTimeout(pauseTimer)
       const now = latest.current
+      if (
+        state === PlayerState.Unstarted ||
+        state === PlayerState.Cued ||
+        state === PlayerState.Playing
+      ) {
+        switching.current = false
+      }
       if (state === PlayerState.Playing) {
         setHint(null)
         if (now.musicOn) return
@@ -166,6 +177,7 @@ export function useMusic(options: Options) {
       }
       // Sam stan "odtwarza" nie wystarcza. Czas filmu musi się też posuwać.
       const playing =
+        !switching.current &&
         player.current!.getPlayerState() === PlayerState.Playing && now - lastMove < STALL_MS
 
       if (playing || !latest.current.musicOn) silentSince = now

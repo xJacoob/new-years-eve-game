@@ -104,7 +104,7 @@ export class Game {
     state.musicAfterReveal = false
     if (state.phase === 'answering' && !this.answering) state.phase = 'paused'
     // Bieżącą piosenkę usunięto z songs.ts: zaczynamy od pierwszej na liście.
-    if (state.phase !== 'lobby' && !this.song) this.load(songs[0])
+    if (!['lobby', 'podium'].includes(state.phase) && !this.song) this.load(songs[0])
   }
 
   get song() {
@@ -145,6 +145,60 @@ export class Game {
     return true
   }
 
+  next() {
+    return this.step(1)
+  }
+
+  previous() {
+    return this.step(-1)
+  }
+
+  /** Koniec gry. Gdy ktoś odpowiada, trzeba go najpierw ocenić. */
+  finish() {
+    const { phase } = this.state
+    if (phase === 'lobby' || phase === 'answering' || phase === 'podium') return false
+    this.stopClock()
+    this.state.musicAfterReveal = false
+    this.state.undo = null
+    this.state.phase = 'podium'
+    return true
+  }
+
+  /** Z podium z powrotem do piosenki, na której skończyliśmy. */
+  resume() {
+    if (this.state.phase !== 'podium') return false
+    this.load(this.song ?? this.songs[0])
+    return true
+  }
+
+  /** Ręczna korekta punktów. */
+  adjust(playerId: string, points: number) {
+    const player = this.player(playerId)
+    if (!player || !Number.isSafeInteger(points) || points === 0) return false
+    player.score += points
+    return true
+  }
+
+  removePlayer(playerId: string) {
+    const player = this.player(playerId)
+    if (!player) return false
+    this.state.players = this.state.players.filter((other) => other !== player)
+    if (this.state.undo?.playerId === playerId) this.state.undo = null
+    if (this.state.phase === 'answering' && this.round?.answeringId === playerId) {
+      this.round.answeringId = null
+      this.state.phase = 'paused' // prowadzący sam zdecyduje, kiedy grać dalej
+    }
+    return true
+  }
+
+  /** Od nowa: poczekalnia i wszystkie piosenki od 1000 punktów. */
+  reset(keepPlayers: boolean) {
+    this.stopClock()
+    const players = keepPlayers ? this.state.players.map((p) => ({ ...p, score: 0 })) : []
+    Object.assign(this.state, newGame(), { players })
+    return true
+  }
+
   play() {
     if (this.state.phase === 'revealed') return this.setMusicAfterReveal(true)
     if (this.state.phase !== 'ready' && this.state.phase !== 'paused') return false
@@ -181,7 +235,7 @@ export class Game {
     const points = pointsAfter(round.elapsedMs)
     answering.score += points
     this.rememberDecision('correct', answering.id, points)
-    this.finish({ winnerId: answering.id, points })
+    this.showAnswer({ winnerId: answering.id, points })
     this.state.musicAfterReveal = true
     return true
   }
@@ -201,7 +255,7 @@ export class Game {
   reveal() {
     const { phase } = this.state
     if (phase !== 'playing' && phase !== 'paused') return false
-    this.finish({ winnerId: null, points: 0 })
+    this.showAnswer({ winnerId: null, points: 0 })
     this.state.musicAfterReveal = phase === 'playing'
     this.state.undo = null
     return true
@@ -259,6 +313,15 @@ export class Game {
     return this.state.players.find((player) => player.id === id)
   }
 
+  private step(by: 1 | -1) {
+    const { phase } = this.state
+    if (phase === 'lobby' || phase === 'answering' || phase === 'podium') return false
+    const song = this.songs[this.songNumber - 1 + by]
+    if (!song) return false
+    this.load(song)
+    return true
+  }
+
   private setMusicAfterReveal(on: boolean) {
     const changed = this.state.musicAfterReveal !== on
     this.state.musicAfterReveal = on
@@ -269,7 +332,7 @@ export class Game {
     this.state.undo = { kind, playerId, points, elapsedMs: this.round!.elapsedMs }
   }
 
-  private finish(result: NonNullable<Round['result']>) {
+  private showAnswer(result: NonNullable<Round['result']>) {
     this.stopClock()
     this.round!.answeringId = null
     this.round!.result = result
@@ -281,12 +344,19 @@ export class Game {
     this.runningSince = null
   }
 
+  /** Ładuje piosenkę. Muzyka zawsze czeka na start. */
   private load(song: CheckedSong | undefined) {
     this.stopClock()
     this.state.songId = song?.videoId ?? null
-    this.state.phase = song ? 'ready' : 'lobby'
     this.state.undo = null
-    if (song) this.state.rounds[song.videoId] ??= newRound(song.startAt)
+    this.state.musicAfterReveal = false
+    if (!song) {
+      this.state.phase = 'lobby'
+      return
+    }
+    // Piosenka, przy której już byliśmy, wraca w takim stanie, w jakim ją zostawiliśmy.
+    const round = (this.state.rounds[song.videoId] ??= newRound(song.startAt))
+    this.state.phase = round.result ? 'revealed' : round.elapsedMs > 0 ? 'paused' : 'ready'
   }
 }
 

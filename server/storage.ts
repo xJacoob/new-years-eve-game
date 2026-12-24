@@ -45,6 +45,7 @@ const PHASES: unknown[] = [
   'paused',
   'answering',
   'revealed',
+  'podium',
 ] satisfies Phase[]
 
 function isGameState(data: unknown): data is GameState {

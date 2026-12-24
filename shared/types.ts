@@ -19,9 +19,17 @@ export type JoinInfo = {
 /**
  * lobby: poczekalnia, ready: piosenka czeka na start,
  * playing: prowadzący puścił muzykę, paused: prowadzący ją zatrzymał,
- * answering: ktoś się zgłosił i odpowiada, revealed: odpowiedź odsłonięta.
+ * answering: ktoś się zgłosił i odpowiada, revealed: odpowiedź odsłonięta,
+ * podium: koniec gry.
  */
-export type Phase = 'lobby' | 'ready' | 'playing' | 'paused' | 'answering' | 'revealed'
+export type Phase =
+  | 'lobby'
+  | 'ready'
+  | 'playing'
+  | 'paused'
+  | 'answering'
+  | 'revealed'
+  | 'podium'
 
 /** Meldunek panelu o tym, co robi odtwarzacz. */
 export type PlayerReport = {
@@ -82,7 +90,7 @@ export type PublicPlayer = {
  * Co telefon ma pokazać:
  * wait: czekaj na muzykę, buzz: można się zgłosić, answering: odpowiadasz,
  * other: odpowiada ktoś inny, locked: zablokowany w tej piosence,
- * won: zgadłeś, revealed: koniec piosenki.
+ * won: zgadłeś, revealed: koniec piosenki, podium: koniec gry.
  */
 export type PhoneStatus =
   | 'wait'
@@ -92,6 +100,7 @@ export type PhoneStatus =
   | 'locked'
   | 'won'
   | 'revealed'
+  | 'podium'
 
 export type PhoneState = {
   name: string
@@ -144,4 +153,13 @@ export type HostRequests = {
   wrong: () => void
   reveal: () => void
   undo: () => void
+  next: () => void
+  previous: () => void
+  /** Koniec gry i podium. `resume` wraca z podium do piosenek. */
+  finish: () => void
+  resume: () => void
+  /** Ręczna korekta: dodaje punkty, a z minusem odejmuje. */
+  adjust: (playerId: string, points: number) => void
+  removePlayer: (playerId: string) => void
+  newGame: (keepPlayers: boolean) => void
 }

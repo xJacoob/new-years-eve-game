@@ -1,6 +1,8 @@
-import { useEffect, useState, type ButtonHTMLAttributes } from 'react'
+import { useEffect, useState } from 'react'
 import type { HostEvents, HostRequests, HostState } from '../../../shared/types.ts'
+import { Button, SmallButton } from '../Button.tsx'
 import { ConnectionBadge } from '../ConnectionBadge.tsx'
+import { PlayerEditor } from '../PlayerEditor.tsx'
 import { PlayerList } from '../PlayerList.tsx'
 import { useSocket } from '../useSocket.ts'
 import { useMusic } from '../youtube/useMusic.ts'
@@ -24,7 +26,7 @@ export function Host() {
     song: state?.song ?? null,
     // Bez serwera nikt nie może się zgłosić, więc muzyka też staje.
     musicOn: connected && !!state?.musicOn,
-    mayPlay: connected && !!state && !['lobby', 'answering'].includes(state.phase),
+    mayPlay: connected && !!state && !['lobby', 'answering', 'podium'].includes(state.phase),
     onPlay: () => socket.emit('play'),
     onPause: () => socket.emit('pause'),
     // volatile: meldunku, który nie mógł wyjść od razu, nie wysyłamy z opóźnieniem.
@@ -34,6 +36,8 @@ export function Host() {
   const playing = !!state?.musicOn
   const inLobby = !state || state.phase === 'lobby'
   const answering = state?.phase === 'answering'
+  const onPodium = state?.phase === 'podium'
+  const [edited, setEdited] = useState<string | null>(null)
   const everyoneLocked =
     state?.phase === 'playing' && state.players.length > 0 && state.players.every((p) => p.locked)
 
@@ -121,7 +125,7 @@ export function Host() {
             <div className="flex flex-wrap gap-2">
               <Button
                 primary
-                disabled={!connected || !music.ready || answering}
+                disabled={!connected || !music.ready || answering || onPodium}
                 onClick={() => {
                   if (!playing) music.playNow()
                   socket.emit(playing ? 'pause' : 'play')
@@ -132,7 +136,7 @@ export function Host() {
               {[-10, -5, 5, 10].map((seconds) => (
                 <Button
                   key={seconds}
-                  disabled={!connected || !music.ready}
+                  disabled={!connected || !music.ready || onPodium}
                   onClick={() => music.seekBy(seconds)}
                 >
                   {seconds > 0 ? '+' : '−'}
@@ -141,8 +145,35 @@ export function Host() {
               ))}
             </div>
           )}
-
           {!inLobby && (
+            <div className="flex flex-wrap gap-2">
+              <Button
+                disabled={!connected || answering || onPodium || state.songNumber <= 1}
+                onClick={() => socket.emit('previous')}
+              >
+                ← Poprzednia
+              </Button>
+              <Button
+                disabled={
+                  !connected || answering || onPodium || state.songNumber >= state.songCount
+                }
+                onClick={() => socket.emit('next')}
+              >
+                Następna →
+              </Button>
+            </div>
+          )}
+
+          {onPodium && (
+            <div className="flex flex-col items-start gap-3 rounded-lg bg-slate-800 p-4">
+              <p className="text-2xl font-bold">Koniec gry. Podium jest na telewizorze</p>
+              <Button disabled={!connected} onClick={() => socket.emit('resume')}>
+                Wróć do piosenek
+              </Button>
+            </div>
+          )}
+
+          {!inLobby && !onPodium && (
             <div className="flex flex-col gap-3 rounded-lg bg-slate-800 p-4">
               <p className="text-2xl font-bold" aria-live="polite">
                 {describe(state)}
@@ -185,10 +216,30 @@ export function Host() {
               </div>
             </div>
           )}
+
+          <div className="flex flex-wrap items-start gap-2">
+            {!inLobby && !onPodium && (
+              <Button
+                // Po ostatniej piosence to jest następny krok, więc się wyróżnia.
+                primary={state.phase === 'revealed' && state.songNumber === state.songCount}
+                disabled={!connected || answering}
+                onClick={() => socket.emit('finish')}
+              >
+                Zakończ i pokaż podium
+              </Button>
+            )}
+            <NewGame
+              disabled={!connected}
+              onConfirm={(keepPlayers) => {
+                setEdited(null)
+                socket.emit('newGame', keepPlayers)
+              }}
+            />
+          </div>
         </section>
 
         <aside className="flex min-w-0 flex-col gap-4">
-          {!inLobby && (
+          {!inLobby && !onPodium && (
             <div className="rounded-lg bg-slate-800 p-4">
               <p className="text-5xl font-bold tabular-nums">{state.points} pkt</p>
               <p className="text-slate-300 tabular-nums">
@@ -197,7 +248,7 @@ export function Host() {
             </div>
           )}
           <h2 className="text-xl font-bold">Gracze ({state?.players.length ?? 0})</h2>
-          {!inLobby && (
+          {!inLobby && !onPodium && (
             <p className="text-slate-300">
               Komuś nie działa telefon? Gdy muzyka gra, kliknij przy nim „Odpowiada”.
             </p>
@@ -205,19 +256,40 @@ export function Host() {
           <PlayerList
             players={state?.players ?? []}
             answering={state?.answering}
-            action={
-              inLobby
-                ? undefined
-                : (player) => (
-                    <button
-                      type="button"
-                      disabled={!connected || !state.running || player.locked}
-                      onClick={() => socket.emit('pick', player.id)}
-                      className="shrink-0 rounded bg-slate-600 px-3 py-1 text-base font-bold disabled:opacity-40"
-                    >
-                      Odpowiada
-                    </button>
-                  )
+            ranked={!inLobby}
+            action={(player) => (
+              <span className="flex w-full gap-2">
+                {!inLobby && !onPodium && (
+                  <SmallButton
+                    disabled={!connected || !state.running || player.locked}
+                    onClick={() => socket.emit('pick', player.id)}
+                  >
+                    Odpowiada
+                  </SmallButton>
+                )}
+                <SmallButton
+                  aria-expanded={edited === player.id}
+                  onClick={() => setEdited(edited === player.id ? null : player.id)}
+                >
+                  {edited === player.id ? 'Zamknij' : 'Popraw'}
+                </SmallButton>
+              </span>
+            )}
+            details={(player) =>
+              edited === player.id && (
+                <PlayerEditor
+                  player={player}
+                  disabled={!connected}
+                  onAdjust={(points) => {
+                    socket.emit('adjust', player.id, points)
+                    setEdited(null)
+                  }}
+                  onRemove={() => {
+                    socket.emit('removePlayer', player.id)
+                    setEdited(null)
+                  }}
+                />
+              )
             }
           />
         </aside>
@@ -243,19 +315,32 @@ function describe({ phase, answering, points, answer, running }: HostState) {
   }
 }
 
-function Button({
-  primary,
-  danger,
-  ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { primary?: boolean; danger?: boolean }) {
+/** Pyta w panelu, a nie w okienku na wierzchu, żeby nie zasłonić odtwarzacza. */
+function NewGame(props: { disabled: boolean; onConfirm: (keepPlayers: boolean) => void }) {
+  const [asking, setAsking] = useState(false)
+  if (!asking) {
+    return (
+      <Button disabled={props.disabled} onClick={() => setAsking(true)}>
+        Nowa gra
+      </Button>
+    )
+  }
+  const confirm = (keepPlayers: boolean) => {
+    setAsking(false)
+    props.onConfirm(keepPlayers)
+  }
   return (
-    <button
-      type="button"
-      {...props}
-      className={`min-w-20 rounded-lg px-5 py-3 text-lg font-bold disabled:opacity-40 ${
-        primary ? 'bg-emerald-600' : danger ? 'bg-red-700' : 'bg-slate-600'
-      }`}
-    />
+    <Warning title="Zacząć od nowa? Punkty i postęp piosenek zostaną skasowane">
+      <div className="flex flex-wrap gap-2">
+        <Button danger disabled={props.disabled} onClick={() => confirm(true)}>
+          Wyzeruj, zostaw graczy
+        </Button>
+        <Button danger disabled={props.disabled} onClick={() => confirm(false)}>
+          Usuń też graczy
+        </Button>
+        <Button onClick={() => setAsking(false)}>Anuluj</Button>
+      </div>
+    </Warning>
   )
 }
 

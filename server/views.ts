@@ -105,6 +105,7 @@ export function viewForPhone(game: Game, player: Player): PhoneState {
 
 function phoneStatus(game: Game, { id }: Player): PhoneStatus {
   const { round, state } = game
+  if (state.phase === 'podium') return 'podium'
   if (state.phase === 'revealed') return round?.result?.winnerId === id ? 'won' : 'revealed'
   if (round?.answeringId === id) return 'answering'
   if (round?.lockedIds.includes(id)) return 'locked'

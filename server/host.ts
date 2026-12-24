@@ -35,6 +35,13 @@ export function handleHost(
     socket.on('wrong', () => act(() => game.wrong()))
     socket.on('reveal', () => act(() => game.reveal()))
     socket.on('undo', () => act(() => game.undo()))
+    socket.on('next', () => act(() => game.next()))
+    socket.on('previous', () => act(() => game.previous()))
+    socket.on('finish', () => act(() => game.finish()))
+    socket.on('resume', () => act(() => game.resume()))
+    socket.on('adjust', (playerId, points) => act(() => game.adjust(playerId, points)))
+    socket.on('removePlayer', (playerId) => act(() => game.removePlayer(playerId)))
+    socket.on('newGame', (keepPlayers) => act(() => game.reset(keepPlayers === true)))
 
     socket.on('disconnect', () => {
       if (socket !== active) return
