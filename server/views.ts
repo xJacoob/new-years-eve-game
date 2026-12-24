@@ -29,6 +29,7 @@ function publicPlayers(game: Game, isConnected: IsConnected): PublicPlayer[] {
       place: placeOf(game, player),
       connected: isConnected(player.id),
       locked: locked.includes(player.id),
+      thought: (!player.thoughtHidden && player.thought) || null,
     }))
     .sort((a, b) => b.score - a.score) // przy remisie zostaje kolejność dołączania
 }
@@ -74,6 +75,10 @@ export function viewForHost(game: Game, isConnected: IsConnected, problems: stri
   const undone = state.players.find((player) => player.id === state.undo?.playerId)
   return {
     ...viewForTv(game, isConnected),
+    players: publicPlayers(game, isConnected).map((view) => {
+      const player = state.players.find(({ id }) => id === view.id)
+      return { ...view, hiddenThought: player?.thoughtHidden ? player.thought : null }
+    }),
     problems,
     song: song
       ? {
@@ -102,6 +107,8 @@ export function viewForPhone(game: Game, player: Player): PhoneState {
           ? game.round!.result!.points
           : null,
     answering: status === 'other' ? (game.answering?.name ?? null) : null,
+    thought: player.thought,
+    thoughtHidden: player.thoughtHidden,
   }
 }
 

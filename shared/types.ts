@@ -1,4 +1,4 @@
-// Typy wspólne dla serwera i ekranów. Same opisy kształtu danych, żadnych danych.
+// Typy wspólne dla serwera i ekranów. Same opisy kształtu danych i limity, żadnych danych.
 
 /** Jedna piosenka z pliku songs.ts. Tylko serwer i panel prowadzącego mogą ją zobaczyć. */
 export type Song = {
@@ -76,7 +76,8 @@ export type TvState = PublicRound & {
   quality: TvQuality
 }
 
-export type HostState = TvState & {
+export type HostState = Omit<TvState, 'players'> & {
+  players: HostPlayer[]
   problems: string[]
   song: { videoId: string; title: string; artist: string; position: number } | null
   /** Decyzja, którą można cofnąć. */
@@ -95,7 +96,12 @@ export type PublicPlayer = {
   connected: boolean
   /** Zablokowany do końca tej piosenki. */
   locked: boolean
+  /** Zdanie gracza na transparent. null: nic nie napisał albo prowadzący to ukrył. */
+  thought: string | null
 }
+
+/** Gracz w panelu. Tylko tu widać ukryte zdanie, żeby dało się je przywrócić. */
+export type HostPlayer = PublicPlayer & { hiddenThought: string | null }
 
 /**
  * Co telefon ma pokazać:
@@ -123,7 +129,13 @@ export type PhoneState = {
   points: number | null
   /** Kto odpowiada, gdy status to `other`. */
   answering: string | null
+  /** Zdanie tego gracza na transparent, także ukryte przez prowadzącego. */
+  thought: string
+  thoughtHidden: boolean
 }
+
+/** Najdłuższe zdanie na transparencie. */
+export const MAX_THOUGHT_LENGTH = 40
 
 export type JoinReply = { ok: true; token: string } | { ok: false; error: string }
 
@@ -137,6 +149,8 @@ export type PhoneRequests = {
   join: (name: string, reply: (result: JoinReply) => void) => void
   /** Numer piosenki, którą gracz miał na ekranie. Spóźnione zgłoszenie z poprzedniej przepada. */
   buzz: (songNumber: number) => void
+  /** Nowe zdanie na transparent. Puste zdejmuje transparent. */
+  setThought: (text: string) => void
 }
 
 /** Serwer → telewizor. */
@@ -173,6 +187,8 @@ export type HostRequests = {
   /** Ręczna korekta: dodaje punkty, a z minusem odejmuje. */
   adjust: (playerId: string, points: number) => void
   removePlayer: (playerId: string) => void
+  /** Ukrywa zdanie gracza albo pokazuje je z powrotem. */
+  hideThought: (playerId: string, hidden: boolean) => void
   newGame: (keepPlayers: boolean) => void
   setTvQuality: (quality: TvQuality) => void
   /** Telewizor od razu przechodzi do końca trwającej animacji. */

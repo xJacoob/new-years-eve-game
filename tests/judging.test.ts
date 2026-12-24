@@ -6,7 +6,7 @@ import { temporaryStateFile } from './helpers.ts'
 
 const videoId = 'aaaaaaaaaaa'
 const song = { videoId, title: 'Tytuł', artist: 'Wykonawca', url: `https://youtu.be/${videoId}` }
-const person = (name: string): Player => ({ id: name, token: `t-${name}`, name, score: 0, seat: 0 })
+const person = (name: string): Player => ({ id: name, token: `t-${name}`, name, score: 0, seat: 0, thought: '', thoughtHidden: false })
 
 let time: number
 let game: Game

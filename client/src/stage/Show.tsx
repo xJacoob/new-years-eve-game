@@ -1,13 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { JoinInfo, TvState } from '../../../shared/types.ts'
 import { FAMILY } from './canvas.ts'
 import { clockProgress, screenContent } from './content.ts'
-import { HIT_MS, type ShotName } from './director.ts'
+import { Banners } from './Banners.tsx'
+import { Crowd, type CrowdMood } from './Crowd.tsx'
+import { crowdMs, HIT_MS, type ShotName, startOf } from './director.ts'
 import { Effects } from './Effects.tsx'
 import { Lower } from './Lower.tsx'
 import { Mood } from './Mood.tsx'
-import { placeOf, Players } from './Players.tsx'
-import { shotFor } from './shots.ts'
+import { bySeat, placeOf, Players } from './Players.tsx'
+import { crowdShot, shotFor } from './shots.ts'
 import { Stage } from './Stage.tsx'
 import { useDirector } from './useDirector.ts'
 
@@ -44,19 +46,29 @@ export function Show({ state, join, connected, skips = 0, shot: forced, onLost }
   const starId = answeringId ?? (event?.kind === 'correct' && step.shot === 'winner' ? event.playerId : null)
   const star = placeOf(state, starId)
   const shot = forced ?? step.shot
+  const onCrowd = shot === 'crowd'
+  const banners = state?.players.filter((player) => player.thought).length ?? 0
+  // W podglądzie przejazd zaczyna się w chwili wybrania ujęcia.
+  const forcedAt = useMemo(() => performance.now() + 700, [forced])
+  // Start chwilę po obrocie, żeby pierwszy transparent też dało się przeczytać.
+  const view = onCrowd
+    ? crowdShot(banners, forced ? forcedAt : startOf(scene.cue, step) + 1200, crowdMs(banners) - 1200)
+    : shotFor(shot, star ?? placeOf(state, state?.players[0]?.id))
   const falls = Object.entries(scene.acts).filter(([, act]) => act.kind === 'fall')
 
   return (
     <div className="relative h-dvh overflow-hidden" style={{ fontFamily: `"${FAMILY}", sans-serif` }}>
       <Stage
         quality={quality}
-        shot={shotFor(shot, star ?? placeOf(state, state?.players[0]?.id))}
+        shot={view}
         shakeAt={Math.max(-1e9, ...falls.map(([, act]) => act.at + HIT_MS))}
         screen={screenContent(state, step.screen === 'ranking')}
         progress={clockProgress(state)}
         onLost={onLost}
         onSlow={() => setSlow(true)}
       >
+        <Crowd mood={crowdMood(event?.kind, step.shot, state, onCrowd)} lit={onCrowd} quality={quality} />
+        {state && <Banners players={bySeat(state)} up={onCrowd} />}
         <Mood target={answeringId ? star : null} />
         {state && <Players state={state} acts={scene.acts} now={now} starId={starId} />}
         <Effects
@@ -71,7 +83,7 @@ export function Show({ state, join, connected, skips = 0, shot: forced, onLost }
       </Stage>
       {/* Gdy dużego ekranu nie widać, najważniejsze rzeczy są na pasku u dołu. */}
       {state && shot !== 'game' && !lobby && <Lower state={state} />}
-      {join && state?.phase !== 'podium' && shot !== 'player' && shot !== 'winner' && <JoinCard join={join} large={lobby} />}
+      {join && state?.phase !== 'podium' && shot !== 'player' && shot !== 'winner' && !onCrowd && <JoinCard join={join} large={lobby} />}
       {!connected && (
         <p
           role="status"
@@ -82,6 +94,13 @@ export function Show({ state, join, connected, skips = 0, shot: forced, onLost }
       )}
     </div>
   )
+}
+
+function crowdMood(event: string | undefined, step: ShotName, state: TvState | null, watched: boolean): CrowdMood {
+  const celebrating = step === 'winner' || step === 'crowd'
+  if (event === 'reveal' && (celebrating || (watched && state?.answer))) return 'boo'
+  if (celebrating || watched) return 'joy'
+  return state?.running || (state?.phase === 'revealed' && state.musicOn) ? 'dance' : 'calm'
 }
 
 /** Kod QR nad sceną, w lewym górnym rogu. Wielkość zależy od okna, więc 4K niczego nie zmniejszy. */

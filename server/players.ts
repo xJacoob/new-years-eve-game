@@ -57,6 +57,10 @@ export function handlePhones(
       if (playerId && songNumber === game.songNumber && game.buzz(playerId)) onChange(true)
     })
 
+    socket.on('setThought', (text) => {
+      if (playerId && game.setThought(playerId, text)) onChange(true)
+    })
+
     socket.on('disconnect', () => {
       if (!playerId) return
       connections.get(playerId)?.delete(socket.id)

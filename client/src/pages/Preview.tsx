@@ -7,6 +7,7 @@ const SHOTS: [ShotName | undefined, string][] = [
   [undefined, 'Kamera sama'],
   ['player', 'Z bliska'],
   ['winner', 'Zwycięzca'],
+  ['crowd', 'Publiczność'],
   ['hall', 'Cała sala'],
 ]
 const SHORT = ['Grażyna', 'Bartek', 'Ola', 'Krzysztof', 'Zuza', 'Michał', 'Ania', 'Wujek Staszek', 'Kuba']
@@ -20,6 +21,28 @@ const LONG = [
   'Babcia Ania i Dziadu',
   'Wujek Staszek Kowal.',
   'WWWWWWWWWWWWWWWWWWWW',
+]
+const THOUGHTS = [
+  'Kto nie skacze, ten nie śpiewa',
+  'Mamo, jestem w telewizji!',
+  'Wiedziałam!',
+  'Refren znam, tytułu nie',
+  'Oddajcie sałatkę',
+  'Zaraz się rozkręcę',
+  '2027 będzie nasz',
+  'Za moich czasów to była muzyka',
+  'DJ, głośniej!',
+]
+const LONG_THOUGHTS = [
+  'Zażółć gęślą jaźń i śpiewaj do północy!!',
+  'Sałatka jarzynowa lepsza niż ten refren!',
+  'Kto zgasił światło w kuchni? Przyznać si',
+  'Tańczę, śpiewam i zgaduję wszystko naraz',
+  'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW',
+  'Nie znam tytułu, ale znam całą choreogra',
+  'Niech żyje bal, szampan i dobra muzyka!!',
+  'Wujek śpiewał to na weselu w 1987 roku!!',
+  'Poproszę piosenkę, którą naprawdę znam!!',
 ]
 const SCORES = [1240, 3960, 0, 12480, 1240, 880, -200, 5200, 2080]
 const SONGS = 40
@@ -44,6 +67,7 @@ export function Preview() {
   const [count, setCount] = useState(9)
   const [longNames, setLongNames] = useState(false)
   const [offline, setOffline] = useState(false)
+  const [thoughts, setThoughts] = useState<'krótkie' | 'długie' | 'brak'>('krótkie')
   const [low, setLow] = useState(false)
   const [skips, setSkips] = useState(0)
   const change = (part: Partial<Fake>) => setGame((old) => ({ ...old, ...part }))
@@ -65,6 +89,7 @@ export function Preview() {
       seat: i,
       connected: !(offline && i === 5),
       locked: locked.includes(i),
+      thought: thoughts === 'brak' ? null : ((thoughts === 'długie' ? LONG_THOUGHTS : THOUGHTS)[i] ?? null),
     }))
     const players: PublicPlayer[] = people
       .map((player) => ({ ...player, place: people.filter((other) => other.score > player.score).length + 1 }))
@@ -91,7 +116,7 @@ export function Preview() {
       players,
       quality: low ? 'low' : 'high',
     }
-  }, [game, count, longNames, offline, low])
+  }, [game, count, longNames, offline, low, thoughts])
 
   /** Zdarzenia z gry. "Dobrze" i "Źle" wymagają zgłoszenia, więc podgląd dodaje je sam. */
   const buzz = () => change({ phase: 'answering', winner: null, locked: locked.filter((i) => i !== chosen) })
@@ -135,6 +160,11 @@ export function Preview() {
         <Choice on={longNames} onClick={() => setLongNames(!longNames)}>
           Długie imiona
         </Choice>
+        {(['krótkie', 'długie', 'brak'] as const).map((kind) => (
+          <Choice key={kind} on={thoughts === kind} onClick={() => setThoughts(kind)}>
+            {{ krótkie: 'Zwykłe zdania', długie: '9 zdań po 40 znaków', brak: 'Bez zdań' }[kind]}
+          </Choice>
+        ))}
         <Choice on={offline} onClick={() => setOffline(!offline)}>
           Rozłączony
         </Choice>

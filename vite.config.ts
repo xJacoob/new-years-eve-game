@@ -17,6 +17,7 @@ export default defineConfig({
       '@react-three/fiber',
       'three/examples/jsm/objects/Reflector.js',
       'three/examples/jsm/environments/RoomEnvironment.js',
+      'three/examples/jsm/utils/BufferGeometryUtils.js',
     ],
   },
   build: { outDir: path.join(root, 'dist'), emptyOutDir: true },

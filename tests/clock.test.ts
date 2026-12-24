@@ -124,7 +124,7 @@ describe('restart serwera', () => {
     const file = temporaryStateFile()
     const players = [{ id: '1', token: 't', name: 'Ania', score: 0 }]
     writeFileSync(file, JSON.stringify({ version: 1, players }))
-    expect(loadGame(file)).toEqual({ ...newGame(), players: [{ ...players[0], seat: 0 }] })
+    expect(loadGame(file)).toEqual({ ...newGame(), players: [{ ...players[0], seat: 0, thought: '', thoughtHidden: false }] })
   })
 
   it('przechodzi na pierwszą piosenkę, gdy bieżącą usunięto z listy', () => {

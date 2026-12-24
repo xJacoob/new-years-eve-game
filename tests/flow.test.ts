@@ -9,7 +9,7 @@ const song = (letter: string) => {
   return { videoId, title: `Tytuł ${letter}`, artist: 'Ktoś', url: `https://youtu.be/${videoId}` }
 }
 const songs = [song('a'), song('b'), song('c')]
-const person = (name: string): Player => ({ id: name, token: `t-${name}`, name, score: 0, seat: 0 })
+const person = (name: string): Player => ({ id: name, token: `t-${name}`, name, score: 0, seat: 0, thought: '', thoughtHidden: false })
 
 let time: number
 let game: Game

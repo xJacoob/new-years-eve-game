@@ -14,6 +14,7 @@ import {
 import { paint, seeded, toTexture } from './canvas.ts'
 import { arcBlock, arch, archFrame, curvedPlane } from './geometry.ts'
 import { Glow } from './Glow.tsx'
+import { STAND } from './layout.ts'
 import { COLORS, NO_REFLECTION, onArc, STAGE_RADIUS, WALL_RADIUS } from './theme.ts'
 
 const WOOD_TOP = 3.5
@@ -229,18 +230,16 @@ function Dome() {
   )
 }
 
-const TIERS = 7
-
-/** Trybuny. Na razie puste stopnie, publiczność dojdzie w etapie D. */
+/** Trybuny: same stopnie. Ludzi rysuje Crowd.tsx. */
 function Stands() {
   const tiers = useMemo(
     () =>
-      Array.from({ length: TIERS }, (_, i) => {
-        const inner = 10.4 + i * 1.25
+      Array.from({ length: STAND.tiers }, (_, i) => {
+        const inner = STAND.radius(i)
         return {
-          block: arcBlock(inner, 19.4, 0.62, -1.75, 1.75),
-          edge: arcBlock(inner - 0.03, inner + 0.02, 0.05, -1.75, 1.75),
-          y: -0.62 + i * 0.62,
+          block: arcBlock(inner, 19.4, STAND.rise, -STAND.angle, STAND.angle),
+          edge: arcBlock(inner - 0.03, inner + 0.02, 0.05, -STAND.angle, STAND.angle),
+          y: STAND.top(i) - STAND.rise,
         }
       }),
     [],
@@ -250,9 +249,9 @@ function Stands() {
       {tiers.map(({ block, edge, y }, i) => (
         <group key={y} position-y={y}>
           <mesh geometry={block}>
-            <meshBasicMaterial color={new Color('#0a1036').lerp(new Color('#141d55'), i / TIERS)} />
+            <meshBasicMaterial color={new Color('#0a1036').lerp(new Color('#141d55'), i / STAND.tiers)} />
           </mesh>
-          <mesh geometry={edge} position-y={0.58}>
+          <mesh geometry={edge} position-y={STAND.rise - 0.04}>
             <meshBasicMaterial color="#3d5be0" />
           </mesh>
         </group>

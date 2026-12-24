@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import type { PhoneEvents, PhoneRequests, PhoneState } from '../../../shared/types.ts'
+import { MAX_THOUGHT_LENGTH, type PhoneEvents, type PhoneRequests, type PhoneState } from '../../../shared/types.ts'
 import { ConnectionBadge } from '../ConnectionBadge.tsx'
 import { useSocket } from '../useSocket.ts'
 
@@ -48,6 +48,12 @@ export function Phone() {
             connected={connected}
             onBuzz={() => socket.emit('buzz', state.songNumber)}
           />
+          <Thought
+            text={state.thought}
+            hidden={state.thoughtHidden}
+            disabled={!connected}
+            onSave={(text) => socket.emit('setThought', text)}
+          />
         </>
       )}
       <ConnectionBadge connected={connected} />
@@ -77,6 +83,69 @@ function BuzzButton(props: { state: PhoneState; connected: boolean; onBuzz: () =
       </span>
       {note && <span className="text-xl">{note}</span>}
     </button>
+  )
+}
+
+/** Zdanie na transparent, który publiczność podnosi po każdej piosence. */
+function Thought(props: {
+  text: string
+  hidden: boolean
+  disabled: boolean
+  onSave: (text: string) => void
+}) {
+  const { text, hidden, disabled } = props
+  /** null: nie piszemy. */
+  const [draft, setDraft] = useState<string | null>(null)
+
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    props.onSave(draft ?? '')
+    setDraft(null)
+  }
+
+  if (draft !== null) {
+    return (
+      <form onSubmit={submit} className="flex flex-col gap-2 text-left">
+        <label className="flex flex-col gap-2 text-lg">
+          Twoja myśl na transparencie
+          <input
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            maxLength={MAX_THOUGHT_LENGTH}
+            autoFocus
+            autoComplete="off"
+            enterKeyHint="done"
+            className="rounded-xl border border-slate-500 bg-slate-800 p-3 text-xl"
+          />
+        </label>
+        <div className="flex items-center gap-2">
+          <span className="flex-1 text-slate-300 tabular-nums">
+            {draft.length}/{MAX_THOUGHT_LENGTH}
+          </span>
+          <button type="button" onClick={() => setDraft(null)} className="rounded-xl bg-slate-600 px-4 py-3 text-lg font-bold">
+            Anuluj
+          </button>
+          <button disabled={disabled} className="rounded-xl bg-emerald-600 px-4 py-3 text-lg font-bold disabled:opacity-40">
+            Zapisz
+          </button>
+        </div>
+      </form>
+    )
+  }
+  return (
+    <section className="flex flex-col items-center gap-2">
+      {text && (
+        <p className={`text-xl break-words ${hidden ? 'text-slate-400 line-through' : ''}`}>„{text}”</p>
+      )}
+      {hidden && <p className="text-amber-400">Prowadzący ukrył to zdanie. Możesz napisać inne.</p>}
+      <button
+        type="button"
+        onClick={() => setDraft(hidden ? '' : text)}
+        className="rounded-xl bg-slate-600 px-5 py-3 text-lg font-bold"
+      >
+        {text ? 'Zmień myśl' : 'Napisz myśl na transparent'}
+      </button>
+    </section>
   )
 }
 

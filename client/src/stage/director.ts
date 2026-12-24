@@ -11,7 +11,7 @@ export type StageEvent =
   | { kind: 'look' }
   | { kind: 'podium' }
 
-export type ShotName = 'game' | 'hall' | 'player' | 'winner'
+export type ShotName = 'game' | 'hall' | 'player' | 'winner' | 'crowd'
 
 /** Jeden krok scenariusza: ujęcie, treść ekranu i czas trwania. */
 export type Step = { shot: ShotName; screen: 'answer' | 'ranking'; ms: number }
@@ -29,6 +29,8 @@ export const JOY_MS = 4200
 /** Rakieta uderza po tylu milisekundach od decyzji "Źle". */
 export const HIT_MS = 1150
 export const RISE_MS = 2400
+/** Publiczność: im więcej transparentów, tym dłuższy przejazd kamery. */
+export const crowdMs = (banners: number) => 5000 + 400 * Math.max(0, banners - 4)
 
 const byName = (state: TvState, name: string | null) =>
   state.players.find((player) => player.name === name)
@@ -56,11 +58,13 @@ export function detectEvent(prev: TvState, next: TvState): StageEvent | null {
 
 const ANSWER: Omit<Step, 'ms'> = { shot: 'game', screen: 'answer' }
 
-export function stepsFor(event: StageEvent): Step[] {
+export function stepsFor(event: StageEvent, banners = 0): Step[] {
+  const crowd: Step = { shot: 'crowd', screen: 'ranking', ms: crowdMs(banners) }
   switch (event.kind) {
     case 'correct':
-      return [{ shot: 'winner', screen: 'answer', ms: JOY_MS }, { ...ANSWER, ms: 4000 }]
+      return [{ shot: 'winner', screen: 'answer', ms: JOY_MS }, crowd]
     case 'reveal':
+      return [crowd]
     case 'look':
       return [{ ...ANSWER, ms: 5500 }]
     default:
@@ -92,7 +96,8 @@ export function direct(scene: Scene, prev: TvState | null, next: TvState | null,
     else acts[event.playerId] = { kind: 'rise', at: now }
   }
   const id = (scene.cue?.id ?? 0) + 1
-  return { cue: { id, event, at: now, steps: stepsFor(event) }, acts }
+  const banners = next.players.filter((player) => player.thought).length
+  return { cue: { id, event, at: now, steps: stepsFor(event, banners) }, acts }
 }
 
 /** W nowej piosence blokady znikają, więc leżący wstają. */
@@ -124,6 +129,16 @@ export function stepAt(cue: Cue | null, now: number): Step | null {
     if (now < end) return step
   }
   return null
+}
+
+/** Kiedy zaczął się dany krok. */
+export function startOf(cue: Cue | null, step: Step) {
+  let start = cue?.at ?? 0
+  for (const other of cue?.steps ?? []) {
+    if (other === step) return start
+    start += other.ms
+  }
+  return start
 }
 
 /** Chwile, w których trzeba odświeżyć obraz: końce kroków i uderzenia rakiet. */

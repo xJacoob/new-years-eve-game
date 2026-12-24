@@ -1,20 +1,21 @@
 import type { ReactNode } from 'react'
 import type { PublicPlayer } from '../../shared/types.ts'
 
-type Props = {
-  players: PublicPlayer[]
+type Props<P> = {
+  players: P[]
   large?: boolean
   /** Numery miejsc, np. w rankingu po piosence. */
   ranked?: boolean
   /** Imię gracza, który teraz odpowiada. */
   answering?: string | null
   /** Dodatkowy przycisk przy graczu, używany w panelu. */
-  action?: (player: PublicPlayer) => ReactNode
+  action?: (player: P) => ReactNode
   /** Dodatkowy wiersz pod graczem, używany w panelu. */
-  details?: (player: PublicPlayer) => ReactNode
+  details?: (player: P) => ReactNode
 }
 
-export function PlayerList({ players, large, ranked, answering, action, details }: Props) {
+export function PlayerList<P extends PublicPlayer>(props: Props<P>) {
+  const { players, large, ranked, answering, action, details } = props
   if (players.length === 0) return <p className="text-slate-400">Jeszcze nikogo nie ma.</p>
   return (
     <ul className={large ? 'flex flex-col gap-2 text-3xl' : 'flex flex-col gap-1 text-lg'}>

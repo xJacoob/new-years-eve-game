@@ -8,6 +8,7 @@ import {
   JOY_MS,
   RISE_MS,
   skipTo,
+  startOf,
   stepAt,
 } from '../client/src/stage/director.ts'
 import { lookOf } from '../client/src/stage/looks.ts'
@@ -36,6 +37,7 @@ function tv(part: Partial<TvState> & { locked?: string[] } = {}): TvState {
       place: 1,
       connected: true,
       locked: locked.includes(name),
+      thought: null,
     })),
     ...rest,
   }
@@ -92,6 +94,14 @@ describe('scenariusz', () => {
     expect(stepAt(cue, 1000)?.shot).toBe('winner')
     expect(stepAt(cue, 1000 + JOY_MS + 1)?.shot).not.toBe('winner')
     expect(stepAt(cue, 1000 + 60_000)).toBeNull()
+  })
+
+  it('po radości, a bez zwycięzcy od razu, kamera pokazuje publiczność i wraca na ranking', () => {
+    const joy = direct(EMPTY_SCENE, answering('Ala'), revealed('Ala'), 0).cue
+    expect(joy?.steps.map(({ shot }) => shot)).toEqual(['winner', 'crowd'])
+    const nobody = direct(EMPTY_SCENE, tv(), revealed(null), 0).cue
+    expect(nobody?.steps.map(({ shot }) => shot)).toEqual(['crowd'])
+    expect(startOf(joy, joy!.steps[1]!)).toBe(JOY_MS)
   })
 
   it('nowe zdarzenie przerywa poprzednie, ale leżący leży dalej', () => {

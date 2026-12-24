@@ -36,7 +36,10 @@ export function CameraRig({ shot, shakeAt }: { shot: Shot; shakeAt: number }) {
   }, [camera])
 
   useFrame(({ clock, size }, delta) => {
-    const { from, at, fov, time } = shot
+    const { fov, time, glide } = shot
+    const way = glide ? Math.min(1, Math.max(0, (performance.now() - glide.since) / glide.ms)) : 0
+    const from = shot.from.map((value, i) => value + ((glide?.from[i] ?? value) - value) * way) as Shot['from']
+    const at = shot.at.map((value, i) => value + ((glide?.at[i] ?? value) - value) * way) as Shot['at']
     const [dx, dy, dz] = [at[0] - from[0], at[1] - from[1], at[2] - from[2]]
     // 0 to patrzenie na scenę, a okolice 180 stopni to publiczność. Bez skoku między -180 a 180.
     let yaw = Math.atan2(-dx, -dz)

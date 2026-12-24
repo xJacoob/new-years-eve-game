@@ -42,6 +42,7 @@ export function handleHost(
     socket.on('resume', () => act(() => game.resume()))
     socket.on('adjust', (playerId, points) => act(() => game.adjust(playerId, points)))
     socket.on('removePlayer', (playerId) => act(() => game.removePlayer(playerId)))
+    socket.on('hideThought', (playerId, hidden) => act(() => game.hideThought(playerId, hidden)))
     socket.on('newGame', (keepPlayers) => act(() => game.reset(keepPlayers === true)))
 
     socket.on('setTvQuality', (quality) => act(() => game.setTvQuality(quality)))

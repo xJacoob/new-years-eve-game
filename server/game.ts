@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { Phase, PlayerReport, TvQuality } from '../shared/types.ts'
+import { MAX_THOUGHT_LENGTH, type Phase, type PlayerReport, type TvQuality } from '../shared/types.ts'
 import type { CheckedSong } from './songs.ts'
 
 // Zasady gry bez sieci i bez plików. Dzięki temu łatwo je testować.
@@ -13,6 +13,10 @@ export type Player = {
   score: number
   /** Numer pulpitu na telewizorze. Nie zmienia się, choć ranking tak. */
   seat: number
+  /** Zdanie na transparent w publiczności. Puste: gracz nic nie napisał. */
+  thought: string
+  /** Prowadzący ukrył to zdanie. Nowe pokazuje się od razu. */
+  thoughtHidden: boolean
 }
 
 /** Stan jednej piosenki. Każda ma swój, więc można do niej wrócić. */
@@ -210,6 +214,25 @@ export class Game {
     this.stopClock()
     const players = keepPlayers ? this.state.players.map((p) => ({ ...p, score: 0 })) : []
     Object.assign(this.state, newGame(), { players, tvQuality: this.state.tvQuality })
+    return true
+  }
+
+  /** Zdanie gracza na transparent. Za długie przycinamy, bo na telewizorze się nie zmieści. */
+  setThought(playerId: string, text: unknown) {
+    const player = this.player(playerId)
+    if (!player || typeof text !== 'string') return false
+    const thought = Array.from(cleanName(text)).slice(0, MAX_THOUGHT_LENGTH).join('').trim()
+    // To samo zdanie wysłane drugi raz nie może obejść ukrycia.
+    if (thought === player.thought) return false
+    player.thought = thought
+    player.thoughtHidden = false
+    return true
+  }
+
+  hideThought(playerId: string, hidden: unknown) {
+    const player = this.player(playerId)
+    if (!player?.thought || typeof hidden !== 'boolean' || hidden === player.thoughtHidden) return false
+    player.thoughtHidden = hidden
     return true
   }
 
@@ -426,6 +449,8 @@ export function joinByName(
     name,
     score: 0,
     seat: freeSeat(state.players),
+    thought: '',
+    thoughtHidden: false,
   }
   state.players.push(player)
   return { ok: true, player }

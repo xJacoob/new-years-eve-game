@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Socket } from 'socket.io-client'
-import type { HostEvents, HostRequests, HostState, Phase, TvQuality } from '../../../shared/types.ts'
+import type { HostEvents, HostPlayer, HostRequests, HostState, Phase, TvQuality } from '../../../shared/types.ts'
 import { Button, SmallButton } from '../Button.tsx'
 import { ConnectionBadge } from '../ConnectionBadge.tsx'
 import { LinkCheck } from '../LinkCheck.tsx'
@@ -323,22 +323,29 @@ function GamePanel(props: {
               </SmallButton>
             </span>
           )}
-          details={(player) =>
-            edited === player.id && (
-              <PlayerEditor
+          details={(player) => (
+            <>
+              <Thought
                 player={player}
                 disabled={!connected}
-                onAdjust={(points) => {
-                  socket.emit('adjust', player.id, points)
-                  setEdited(null)
-                }}
-                onRemove={() => {
-                  socket.emit('removePlayer', player.id)
-                  setEdited(null)
-                }}
+                onHide={(hidden) => socket.emit('hideThought', player.id, hidden)}
               />
-            )
-          }
+              {edited === player.id && (
+                <PlayerEditor
+                  player={player}
+                  disabled={!connected}
+                  onAdjust={(points) => {
+                    socket.emit('adjust', player.id, points)
+                    setEdited(null)
+                  }}
+                  onRemove={() => {
+                    socket.emit('removePlayer', player.id)
+                    setEdited(null)
+                  }}
+                />
+              )}
+            </>
+          )}
         />
         <Button disabled={!connected} onClick={() => socket.emit('skipAnimation')}>
           Pomiń animację
@@ -357,6 +364,26 @@ function GamePanel(props: {
         </fieldset>
       </aside>
     </div>
+  )
+}
+
+/** Zdanie gracza z transparentu i przycisk, który zdejmuje je z telewizora. */
+function Thought(props: { player: HostPlayer; disabled: boolean; onHide: (hidden: boolean) => void }) {
+  const { thought, hiddenThought, name } = props.player
+  if (!thought && !hiddenThought) return null
+  return (
+    <span className="flex w-full items-center gap-2 text-base">
+      <span className={`min-w-0 flex-1 break-words ${thought ? '' : 'text-slate-400 line-through'}`}>
+        „{thought ?? hiddenThought}”
+      </span>
+      <SmallButton
+        disabled={props.disabled}
+        aria-label={`${thought ? 'Ukryj' : 'Pokaż'} zdanie: ${name}`}
+        onClick={() => props.onHide(!!thought)}
+      >
+        {thought ? 'Ukryj' : 'Pokaż'}
+      </SmallButton>
+    </span>
   )
 }
 

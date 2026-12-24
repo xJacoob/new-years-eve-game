@@ -17,8 +17,8 @@ const songs = ['a', 'b'].map((letter) => {
 function answeringGame() {
   let time = 0
   const players = [
-    { id: 'a', token: 't', name: 'Ania', score: 0, seat: 0 },
-    { id: 'b', token: 'u', name: 'Bartek', score: 40, seat: 1 },
+    { id: 'a', token: 't', name: 'Ania', score: 0, seat: 0, thought: '', thoughtHidden: false },
+    { id: 'b', token: 'u', name: 'Bartek', score: 40, seat: 1, thought: '', thoughtHidden: false },
   ]
   const game = new Game({ ...newGame(), players }, songs, () => time)
   const report = { videoId: songs[0]!.videoId, playing: true, position: 1 }

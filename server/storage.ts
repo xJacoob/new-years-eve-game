@@ -15,7 +15,11 @@ export function loadGame(file: string): GameState {
         { ...newRound(), ...round },
       ])
       const state: GameState = { ...newGame(), ...data, rounds: Object.fromEntries(rounds) }
-      state.players = withSeats(state.players)
+      state.players = withSeats(state.players).map((player) => ({
+        ...player,
+        thought: typeof player.thought === 'string' ? player.thought : '',
+        thoughtHidden: player.thoughtHidden === true,
+      }))
       if (!isTvQuality(state.tvQuality)) state.tvQuality = 'auto'
       return state
     }
