@@ -8,20 +8,24 @@ Stack: TypeScript, React, Vite, Tailwind, Motion, Node.js, Socket.IO.
 - Rozmawiaj po polsku. Tłumacz, co robisz i dlaczego, bo użytkownik chce się uczyć.
 - Pracuj małymi etapami. Po każdym powiedz, jak go przetestować, i poczekaj na OK.
 - Commit po każdym działającym etapie, dopiero po OK użytkownika.
-- Najpierw działanie z prostym, czytelnym wyglądem. Oprawa graficzna to osobny, ostatni etap.
 - Folder projektu ma apostrof w nazwie (`NewYear'sEveGame`). Zawsze cytuj ścieżki w komendach.
 
 ## Ekrany
 
-1. **Telewizor `/tv`** (drugie okno na Macu): link i kod QR, wszyscy gracze z punktami, rozmyta
-   okładka i tytuł, numer piosenki (np. 7/40), kto odpowiada. Duży licznik punktów spada na żywo,
-   obok widać, ile sekund gra piosenka. Po zgłoszeniu licznik staje i pokazuje, o ile punktów gra
-   ta osoba. Po każdej piosence odpowiedź i ranking wszystkich, na koniec podium.
+1. **Telewizor `/tv`** (drugie okno na Macu): scena 3D sylwestrowego teleturnieju. Link i kod QR,
+   ludziki graczy za pulpitami z punktami, rozmyty tytuł, numer piosenki (np. 7/40), kto odpowiada.
+   Duży licznik punktów spada na żywo, obok widać, ile sekund gra piosenka. Po zgłoszeniu licznik
+   staje i pokazuje, o ile punktów gra ta osoba. Po każdej piosence radość, publiczność
+   z transparentami i ranking wszystkich, na koniec północ i podium 3, 2, 1.
+   `/tv-prosty`: zapas bez 3D. `/tv` przechodzi na niego sam, gdy 3D nie działa.
+   `/podglad`: każda animacja na zmyślonych danych, bez łączenia z grą.
 2. **Telefon `/`**: imię, duży przycisk „Zgłoś się” i stan: czekaj, odpowiadasz, zablokowany.
+   Pod spodem zdanie na transparent (do 40 znaków) i „Zmień myśl”.
 3. **Prowadzący `/host`** (tylko z tego Maca): tytuł i wykonawca, widoczny odtwarzacz YouTube,
    start/stop, poprzednia/następna, przewijanie o 5 i 10 s, „Dobrze”, „Źle”, „Pokaż odpowiedź”,
    ręczny wybór odpowiadającego gracza, „Cofnij ostatnią decyzję”, ręczna korekta punktów,
-   „Nowa gra”, „Usuń gracza”, „Zakończ i pokaż podium”.
+   „Nowa gra”, „Usuń gracza”, „Zakończ i pokaż podium”, „Pomiń animację”, „Ukryj”/„Pokaż” przy
+   zdaniu gracza, jakość obrazu i dźwięki telewizora.
 
 ## Zasady gry
 
@@ -52,6 +56,15 @@ Stack: TypeScript, React, Vite, Tailwind, Motion, Node.js, Socket.IO.
 - **Tajemnica:** prawdziwy tytuł, wykonawca, link, ID filmu i okładka nie mogą trafić na TV ani
   telefony przed odsłonięciem. Zamiast nich stałe, rozmyte atrapy. `client/` nie importuje
   `songs.ts`.
+- Ukryte zdanie gracza nie może wyjść z serwera na TV. Nowe zdanie po ukryciu pokazuje się od razu.
+- **Animacje:** serwer wysyła sam stan i na nic nie czeka. Zdarzenia odgaduje `stage/director.ts`
+  z dwóch kolejnych stanów, a pozy w `poses.ts` to czyste funkcje czasu. Dzięki temu każdą animację
+  można przerwać lub pominąć. Nową dodawaj też do `/podglad`.
+- Scena ma trzymać co najmniej 60 klatek na sekundę przy 9 graczach i grającym YouTube.
+- 3D ładuje się osobno (`React.lazy`). `Phone.tsx`, `Host.tsx` i `font.ts` nie mogą importować `three`.
+  Nowe moduły `three/examples/...` dopisuj do `optimizeDeps` w `vite.config.ts`.
+- Modele, tekstury i dźwięki (`stage/sounds.ts`) powstają w kodzie. Efekty są ciche, gdy gra piosenka.
+- Czcionkę ładuje `font.ts`. Adres w CSS nie działa w trybie dev przez apostrof w nazwie folderu.
 - Jeden proces i jeden port (3000). Nie uruchamiaj osobnego serwera Vite: pośredniczyłby w ruchu
   i blokada `/host` przestałaby działać.
 - Muzyka gra tylko z panelu prowadzącego przez YouTube IFrame API. Odtwarzacza nie wolno niczym

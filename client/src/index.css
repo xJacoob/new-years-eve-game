@@ -1,5 +1,32 @@
 @import 'tailwindcss';
 
+/* Te same kolory i czcionka co na scenie (stage/theme.ts). Czcionkę ładuje font.ts. */
+@theme {
+  --font-sans: 'Sofia Sans Extra Condensed', 'Arial Narrow', sans-serif;
+  --color-night: #070d2b;
+  --color-panel: #101a55;
+  --color-line: #33449f;
+  --color-gold: #e9a92f;
+  --color-bulb: #ffe3a3;
+  --color-cream: #fff8e7;
+  --color-soft: #b9c3ec;
+}
+
+/* Czcionka jest wąska, więc przy tej samej wielkości zajmuje mniej miejsca. Stąd większa podstawa. */
+html {
+  font-size: 118%;
+}
+
+/* Prosty telewizor skaluje się do wysokości ekranu, żeby dziewięciu graczy zawsze się zmieściło. */
+html:has(.tv-simple) {
+  font-size: 1.7vh;
+}
+
 body {
-  @apply bg-slate-900 text-slate-100;
+  @apply bg-night text-cream;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-bulb);
+  outline-offset: 3px;
 }

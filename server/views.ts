@@ -68,6 +68,7 @@ export const viewForTv = (game: Game, isConnected: IsConnected): TvState => ({
   players: publicPlayers(game, isConnected),
   musicOn: game.musicOn,
   quality: game.state.tvQuality,
+  sound: game.state.tvSound,
 })
 
 export function viewForHost(game: Game, isConnected: IsConnected, problems: string[]): HostState {
@@ -96,6 +97,7 @@ export function viewForPhone(game: Game, player: Player): PhoneState {
   const status = phoneStatus(game, player)
   return {
     name: player.name,
+    seat: player.seat,
     score: player.score,
     place: placeOf(game, player),
     songNumber: game.songNumber,

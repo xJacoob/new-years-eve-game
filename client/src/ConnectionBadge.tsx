@@ -1,6 +1,6 @@
 export function ConnectionBadge({ connected }: { connected: boolean }) {
   return (
-    <p className={connected ? 'text-emerald-400' : 'text-amber-400'} role="status">
+    <p className={connected ? 'text-soft' : 'font-bold text-gold'} role="status">
       {connected ? '● Połączono' : '○ Łączenie z serwerem…'}
     </p>
   )

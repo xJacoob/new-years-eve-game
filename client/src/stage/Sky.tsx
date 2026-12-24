@@ -17,16 +17,16 @@ const WINDOWS = [
   [-10.8, 7.8, -1.8],
 ].map((at) => new Vector3(...at))
 
-/** Noc za oknami: niebo, miasto i fajerwerki. */
-export function Sky({ quality }: { quality: Quality }) {
+/** Noc za oknami: niebo, miasto i fajerwerki. `grand`: wielki pokaz o północy. */
+export function Sky({ quality, grand }: { quality: Quality; grand: boolean }) {
   const texture = useMemo(() => toTexture(paint(4096, 1024, drawSky)), [])
-  const sky = useMemo(() => createFireworks(10, quality === 'high' ? 110 : 50), [quality])
+  const sky = useMemo(() => createFireworks(24, quality === 'high' ? 110 : 50), [quality])
   const wait = useRef(0)
 
   useFrame((state, delta) => {
     sky.update(delta, state.gl)
     if (sky.sinceLast() < wait.current) return
-    wait.current = 0.15 + Math.random() * 0.55
+    wait.current = grand ? 0.03 + Math.random() * 0.1 : 0.15 + Math.random() * 0.55
     const window = WINDOWS[Math.floor(Math.random() * WINDOWS.length)]!
     const at = window.clone()
     at.x += (Math.random() - 0.5) * 1.2
@@ -35,7 +35,7 @@ export function Sky({ quality }: { quality: Quality }) {
     sky.launch({
       at: at.toArray(),
       color: COLORS[Math.floor(Math.random() * COLORS.length)]!,
-      power: 3.5 + Math.random() * 2.5,
+      power: (3.5 + Math.random() * 2.5) * (grand ? 1.35 : 1),
     })
   })
 

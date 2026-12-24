@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import { Color, type Group, type Mesh, MeshBasicMaterial, MeshStandardMaterial } from 'three'
-import { Accessory, Ball, GEAR_CENTER, Hair, Moustache } from './Accessories.tsx'
+import { Accessory, Ball, Crown, GEAR_CENTER, Hair, HATS, Moustache } from './Accessories.tsx'
 import { font, paint as paintCanvas, toTexture } from './canvas.ts'
 import { HIT_MS, type Act } from './director.ts'
 import type { Look } from './looks.ts'
@@ -22,6 +22,8 @@ type Props = {
   act?: Act
   /** Kąt, pod którym patrzy na innego gracza. */
   gaze?: number | null
+  /** Chwila, w której na głowę spada korona. */
+  crownAt?: number
   /** Przesuwa ruchy w czasie, żeby ludziki nie ruszały się jak jeden. */
   seed?: number
 }
@@ -33,7 +35,7 @@ const LONG_AGO: Act = { kind: 'fall', at: -60_000 }
 
 /** Ludzik z kul i kapsułek. Stoi w punkcie zero, przodem do kamery (w stronę +z). */
 export function Dude(props: Props) {
-  const { look, dancing, asleep, locked = false, raised, gaze = null, seed = 0 } = props
+  const { look, dancing, asleep, locked = false, raised, gaze = null, crownAt, seed = 0 } = props
   const { color, accessory } = look
   const act = props.act ?? (locked ? LONG_AGO : undefined)
   const whole = useRef<Group>(null)
@@ -46,6 +48,7 @@ export function Dude(props: Props) {
   const gear = useRef<Group>(null)
   const lost = useRef<Group>(null)
   const stars = useRef<Group>(null)
+  const crown = useRef<Group>(null)
   const snore = useRef<Group>(null)
   const arms = [useRef<Group>(null), useRef<Group>(null)]
   /** Od 0 do 1: jak bardzo tańczy, śpi, trzyma rękę w górze i patrzy na kogoś. */
@@ -144,6 +147,16 @@ export function Dude(props: Props) {
     const knockedOut = act?.kind === 'fall' && ms > HIT_MS
     const flying = act ? lostGear(act, ms, seed % 2 ? 1 : -1) : null
     gear.current!.visible = !flying
+    if (crownAt !== undefined) {
+      const fall = Math.min(1, Math.max(0, (performance.now() - crownAt) / 700))
+      crown.current!.visible = fall > 0
+      // Spada z góry i raz się odbija.
+      const drop = fall < 0.6 ? 2.6 * (1 - (fall / 0.6) ** 2) : 0.35 * Math.sin((Math.PI * (fall - 0.6)) / 0.4)
+      crown.current!.position.y = 0.36 + drop
+      crown.current!.rotation.y = (1 - fall) * 9
+      // Kapelusz ustępuje miejsca koronie.
+      if (fall >= 0.6 && HATS.includes(accessory)) gear.current!.visible = false
+    }
     lost.current!.visible = !!flying
     if (flying) {
       lost.current!.position.set(...flying.move)
@@ -284,6 +297,11 @@ export function Dude(props: Props) {
           <group ref={gear}>
             <Accessory kind={accessory} paints={paints} />
           </group>
+          {crownAt !== undefined && (
+            <group ref={crown} visible={false}>
+              <Crown />
+            </group>
+          )}
           {/* Gwiazdki krążące nad ogłuszonym. Głowa jest odchylona, więc krążą przed czołem. */}
           <group ref={stars} visible={false} position={[0, 0.5, -0.25]}>
             {[0, 1, 2, 3].map((i) => (

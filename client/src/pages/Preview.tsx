@@ -8,6 +8,8 @@ const SHOTS: [ShotName | undefined, string][] = [
   ['player', 'Z bliska'],
   ['winner', 'Zwycięzca'],
   ['crowd', 'Publiczność'],
+  ['clock', 'Zegar'],
+  ['podium', 'Podium'],
   ['hall', 'Cała sala'],
 ]
 const SHORT = ['Grażyna', 'Bartek', 'Ola', 'Krzysztof', 'Zuza', 'Michał', 'Ania', 'Wujek Staszek', 'Kuba']
@@ -45,6 +47,8 @@ const LONG_THOUGHTS = [
   'Poproszę piosenkę, którą naprawdę znam!!',
 ]
 const SCORES = [1240, 3960, 0, 12480, 1240, 880, -200, 5200, 2080]
+/** Remisy: dwie osoby na pierwszym miejscu i trzy na trzecim. */
+const TIED = [5000, 2000, 800, 5000, 2000, 2000, 600, 400, 0]
 const SONGS = 40
 
 /** Zmyślona gra. Przyciski robią z nią to samo, co panel z prawdziwą. */
@@ -66,8 +70,10 @@ export function Preview() {
   const [shot, setShot] = useState<ShotName>()
   const [count, setCount] = useState(9)
   const [longNames, setLongNames] = useState(false)
+  const [tied, setTied] = useState(false)
   const [offline, setOffline] = useState(false)
   const [thoughts, setThoughts] = useState<'krótkie' | 'długie' | 'brak'>('krótkie')
+  const [sound, setSound] = useState(false)
   const [low, setLow] = useState(false)
   const [skips, setSkips] = useState(0)
   const change = (part: Partial<Fake>) => setGame((old) => ({ ...old, ...part }))
@@ -85,7 +91,7 @@ export function Preview() {
     const people = names.map((name, i) => ({
       id: String(i),
       name,
-      score: (SCORES[i] ?? i * 40) + (phase === 'revealed' && winner === i ? points : 0),
+      score: ((tied ? TIED : SCORES)[i] ?? i * 40) + (phase === 'revealed' && winner === i ? points : 0),
       seat: i,
       connected: !(offline && i === 5),
       locked: locked.includes(i),
@@ -115,8 +121,9 @@ export function Preview() {
           : null,
       players,
       quality: low ? 'low' : 'high',
+      sound,
     }
-  }, [game, count, longNames, offline, low, thoughts])
+  }, [game, tied, count, longNames, offline, low, thoughts, sound])
 
   /** Zdarzenia z gry. "Dobrze" i "Źle" wymagają zgłoszenia, więc podgląd dodaje je sam. */
   const buzz = () => change({ phase: 'answering', winner: null, locked: locked.filter((i) => i !== chosen) })
@@ -165,11 +172,17 @@ export function Preview() {
             {{ krótkie: 'Zwykłe zdania', długie: '9 zdań po 40 znaków', brak: 'Bez zdań' }[kind]}
           </Choice>
         ))}
+        <Choice on={tied} onClick={() => setTied(!tied)}>
+          Remisy
+        </Choice>
         <Choice on={offline} onClick={() => setOffline(!offline)}>
           Rozłączony
         </Choice>
         <Choice on={low} onClick={() => setLow(!low)}>
           Niska jakość
+        </Choice>
+        <Choice on={sound} onClick={() => setSound(!sound)}>
+          Dźwięki
         </Choice>
         <FrameRate />
       </nav>

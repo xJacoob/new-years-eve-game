@@ -103,3 +103,14 @@ it('telefon nie może ukrywać cudzych zdań', async () => {
   await bartek.socket.emitWithAck('join', 'Bartek')
   expect(shown(tv.state)).toBe('Moje')
 })
+
+it('wyłączone dźwięki telewizora przetrwają "Nową grę" i restart', async () => {
+  const { tv, host } = await table()
+  expect(tv.state?.sound).toBe(true)
+  host.socket.emit('setTvSound', false)
+  await vi.waitFor(() => expect(tv.state?.sound).toBe(false))
+  host.socket.emit('newGame', true)
+  await vi.waitFor(() => expect(tv.state?.phase).toBe('lobby'))
+  expect(tv.state?.sound).toBe(false)
+  await vi.waitFor(() => expect(loadGame(file).tvSound).toBe(false))
+})

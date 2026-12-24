@@ -12,6 +12,8 @@ const COLUMN = 400
 
 export type ScreenContent =
   | { kind: 'title'; title: string; note: string }
+  /** Rok po obu stronach zwycięzcy, który stoi na tle środka ekranu. */
+  | { kind: 'year' }
   | {
       kind: 'round'
       songNumber: number
@@ -61,6 +63,7 @@ export function drawScreen(
   ctx.fillStyle = COLORS.white
 
   if (content.kind === 'title') drawTitle(ctx, content)
+  else if (content.kind === 'year') drawYear(ctx)
   else if (content.kind === 'round') drawRound(ctx, content)
   else if (content.kind === 'answer') drawAnswer(ctx, content.answer, cover)
   else drawRanking(ctx, content)
@@ -68,6 +71,14 @@ export function drawScreen(
 }
 
 type Content<Kind> = Extract<ScreenContent, { kind: Kind }>
+
+function drawYear(ctx: CanvasRenderingContext2D) {
+  ctx.textAlign = 'center'
+  ctx.fillStyle = COLORS.gold
+  ctx.font = font(560, 900)
+  ctx.fillText('20', SCREEN_WIDTH * 0.17, SCREEN_HEIGHT * 0.8)
+  ctx.fillText('27', SCREEN_WIDTH * 0.83, SCREEN_HEIGHT * 0.8)
+}
 
 function drawTitle(ctx: CanvasRenderingContext2D, { title, note }: Content<'title'>) {
   ctx.textAlign = 'center'

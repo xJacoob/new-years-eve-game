@@ -229,7 +229,7 @@ export const clapPose = (t: number): Pose => {
     ...standing(),
     move: [0, 0.05 * abs(sin(t * 5.5)), 0],
     head: [0, 0, 0.06 * sin(t * 5.5)],
-    arms: [arm(-0.32 + 0.6 * open, 1.5, 1.05), arm(-0.32 + 0.6 * open, 1.5, 1.05)],
+    arms: [arm(-0.32 + 0.6 * open, 2.1, 1.05), arm(-0.32 + 0.6 * open, 2.1, 1.05)],
     mouth: [1.1, 1.1],
   }
 }
@@ -238,6 +238,8 @@ export const clapPose = (t: number): Pose => {
 export function actPose(act: Act, ms: number, accessory: Accessory, usual: Pose): Pose | null {
   const t = ms / 1000
   if (act.kind === 'fall') return fallPose(t)
+  if (act.kind === 'dance') return mix(usual, dancePose(accessory, t), smooth(t / 0.4))
+  if (act.kind === 'clap') return mix(usual, clapPose(t), smooth(t / 0.4))
   if (act.kind === 'rise') return ms < RISE_MS ? mix(risePose(t), usual, span(t, 2.2, 2.4)) : null
   if (ms >= JOY_MS) return null
   // Przeskakuje przed pulpit, żeby było widać cały taniec, a na koniec wraca.

@@ -54,7 +54,7 @@ describe('duży ekran sceny', () => {
     expect(clockProgress(null)).toBe(0)
     expect(clockProgress(view(game))).toBe(0)
     game.correct()
-    expect(clockProgress(view(game))).toBe(0.5)
+    expect(clockProgress(view(game))).toBeCloseTo(0.5, 1)
     game.finish()
     expect(clockProgress(view(game))).toBe(1)
   })

@@ -53,3 +53,54 @@ export function bannerPlace(index: number, count: number) {
     row: upper ? 1 : 0,
   }
 }
+
+/** Stopnie podium od lewej. Numer to miejsce. */
+export const BLOCKS = [
+  { place: 2, height: 2.35 },
+  { place: 1, height: 2.85 },
+  { place: 3, height: 1.9 },
+]
+export const PODIUM = { z: -2.4, depth: 1.9 }
+
+/** Szerokości stopni i miejsca na nich. Przy remisie stopień się poszerza, a całość dalej się mieści. */
+export function podiumPlan(places: number[]) {
+  // Gdy wszyscy są na podium, po bokach nikt nie stoi i zostaje więcej miejsca.
+  const room = places.every((place) => place <= 3) ? 9.6 : 6.9
+  const crowded = places.length > 5
+  const widths = BLOCKS.map(({ place }) => {
+    const count = places.filter((other) => other === place).length
+    return Math.max(crowded && count === 0 ? 1.3 : 2.3, count * 1.2)
+  })
+  const fit = Math.min(1, room / widths.reduce((sum, width) => sum + width))
+  let left = (-widths.reduce((sum, width) => sum + width) * fit) / 2
+  return BLOCKS.map((block, i) => {
+    const width = widths[i]! * fit
+    const count = places.filter((place) => place === block.place).length
+    const slot = width / Math.max(1, count)
+    const x = left + width / 2
+    left += width
+    return {
+      ...block,
+      x,
+      width,
+      /** Środki miejsc dla kolejnych osób na tym stopniu. */
+      spots: Array.from({ length: count }, (_, k) => x + (k - (count - 1) / 2) * slot),
+      dude: Math.min(1.1, slot * 0.92),
+      board: Math.min(1.65, slot / 1.27),
+    }
+  })
+}
+
+/** Reszta graczy klaszcze po obu stronach podium, za swoimi pulpitami. */
+export function sidePlace(index: number, count: number) {
+  const side = index % 2 ? 1 : -1
+  const step = Math.floor(index / 2)
+  const perSide = Math.ceil(count / 2)
+  const pitch = Math.min(1.08, 2.16 / Math.max(1, perSide - 1))
+  const along = perSide === 1 ? 0.6 : step * pitch
+  return {
+    position: [side * (4.5 + along), 0, -2.7 + along * 0.55] as [number, number, number],
+    turn: -side * 0.35,
+    scale: 0.86 * (pitch / 1.08),
+  }
+}

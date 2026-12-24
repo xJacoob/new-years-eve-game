@@ -14,8 +14,8 @@ export function screenContent(state: TvState | null, showRanking: boolean): Scre
     }
   }
   if (state.phase === 'podium') {
-    const winners = players.filter((player) => player.place === 1).map((player) => player.name)
-    return { kind: 'ranking', left: 'Koniec gry!', right: `Wygrywa ${winners.join(' i ')}`, players }
+    // Imiona i punkty wszystkich są na podium i pulpitach, a postacie i tak zasłaniają środek ekranu.
+    return showRanking ? { kind: 'year' } : { kind: 'title', title: 'Koniec gry!', note: 'Kto dziś wygrał?' }
   }
   if (answer) {
     if (!showRanking || players.length === 0) return { kind: 'answer', answer }
@@ -43,9 +43,12 @@ function note({ phase, running }: TvState) {
   return running ? 'Muzyka gra' : 'Wczytywanie…'
 }
 
+/** Ostatnia piosenka kończy się minutę przed północą. Dwunasta wybija dopiero w finale. */
+const LAST_MINUTE = 59 / 60
+
 /** Wskazówki zegara: 0 to 23:00, 1 to północ. Odsłonięta piosenka już się liczy. */
 export function clockProgress(state: TvState | null) {
   if (!state || state.phase === 'lobby' || !state.songCount) return 0
   if (state.phase === 'podium') return 1
-  return (state.songNumber - (state.answer ? 0 : 1)) / state.songCount
+  return ((state.songNumber - (state.answer ? 0 : 1)) / state.songCount) * LAST_MINUTE
 }

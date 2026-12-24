@@ -35,6 +35,6 @@ export function useDirector(state: TvState | null, connected: boolean) {
 /** Ujęcie, gdy żaden scenariusz akurat nie trwa. */
 function usualStep(state: TvState | null): Step {
   const empty = !state || (state.phase === 'lobby' && state.players.length === 0)
-  const shot = empty ? 'hall' : state.phase === 'answering' ? 'player' : 'game'
+  const shot = empty ? 'hall' : state.phase === 'podium' ? 'podium' : state.phase === 'answering' ? 'player' : 'game'
   return { shot, screen: 'ranking', ms: Infinity }
 }

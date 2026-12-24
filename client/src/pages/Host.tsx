@@ -27,7 +27,7 @@ export function Host() {
   const [checking, setChecking] = useState(false)
 
   return (
-    <main className="mx-auto flex max-w-6xl flex-col gap-4 p-6">
+    <main className="mx-auto flex max-w-6xl flex-col gap-3 px-6 py-4">
       <header className="flex items-baseline justify-between gap-4">
         <h1 className="text-2xl font-bold">Panel prowadzącego</h1>
         {!replaced && <ConnectionBadge connected={connected} />}
@@ -115,26 +115,29 @@ function GamePanel(props: {
 
   return (
     <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
-      <section className="flex min-w-0 flex-col gap-4">
+      <section className="flex min-w-0 flex-col gap-3">
         {inLobby ? (
           <div>
             <p className="text-lg">Poczekalnia. Piosenki na liście: {state?.songCount ?? '…'}</p>
-            <p className="text-slate-300">Gdy wszyscy dołączą, rozpocznij grę.</p>
+            <p className="text-soft">Gdy wszyscy dołączą, rozpocznij grę.</p>
           </div>
         ) : (
           <div>
-            <p className="text-slate-300">
-              Piosenka {state.songNumber}/{state.songCount}
+            <h2 className="text-3xl leading-tight font-extrabold break-words">{state.song?.title}</h2>
+            <p className="text-xl leading-tight">
+              {state.song?.artist}
+              <span className="text-soft">
+                {' '}
+                (piosenka {state.songNumber}/{state.songCount})
+              </span>
             </p>
-            <h2 className="text-3xl font-bold break-words">{state.song?.title}</h2>
-            <p className="text-xl">{state.song?.artist}</p>
           </div>
         )}
 
         {/* Na odtwarzaczu nic nie może leżeć. Tego wymaga YouTube. */}
         <div
           ref={music.container}
-          className="aspect-video min-h-[270px] w-full max-w-3xl bg-black"
+          className="aspect-video min-h-[270px] w-full max-w-[33rem] bg-black"
         />
 
         {music.error && <Warning title={music.error} />}
@@ -185,10 +188,7 @@ function GamePanel(props: {
                 {Math.abs(seconds)} s
               </Button>
             ))}
-          </div>
-        )}
-        {!inLobby && (
-          <div className="flex flex-wrap gap-2">
+            <span className="w-4" />
             <Button
               disabled={!connected || answering || onPodium || state.songNumber <= 1}
               onClick={() => socket.emit('previous')}
@@ -207,7 +207,7 @@ function GamePanel(props: {
         )}
 
         {onPodium && (
-          <div className="flex flex-col items-start gap-3 rounded-lg bg-slate-800 p-4">
+          <div className="flex flex-col items-start gap-3 rounded-lg bg-panel p-4">
             <p className="text-2xl font-bold">Koniec gry. Podium jest na telewizorze</p>
             <Button disabled={!connected} onClick={() => socket.emit('resume')}>
               Wróć do piosenek
@@ -216,12 +216,12 @@ function GamePanel(props: {
         )}
 
         {!inLobby && !onPodium && (
-          <div className="flex flex-col gap-3 rounded-lg bg-slate-800 p-4">
+          <div className="flex flex-col gap-3 rounded-lg bg-panel p-4">
             <p className="text-2xl font-bold" aria-live="polite">
               {describe(state)}
             </p>
             {everyoneLocked && (
-              <p className="text-amber-400">Wszyscy są zablokowani. Możesz pokazać odpowiedź.</p>
+              <p className="text-bulb">Wszyscy są zablokowani. Możesz pokazać odpowiedź.</p>
             )}
             <div className="flex flex-wrap gap-2">
               <Button
@@ -260,6 +260,11 @@ function GamePanel(props: {
         )}
 
         <div className="flex flex-wrap items-start gap-2">
+          {!inLobby && (
+            <Button disabled={!connected} onClick={() => socket.emit('skipAnimation')}>
+              Pomiń animację
+            </Button>
+          )}
           {!inLobby && !onPodium && (
             <Button
               // Po ostatniej piosence to jest następny krok, więc się wyróżnia.
@@ -284,20 +289,50 @@ function GamePanel(props: {
             }}
           />
         </div>
+
+        <div className="flex flex-wrap gap-x-10 gap-y-4 border-t border-line pt-4">
+          <fieldset disabled={!connected} className="flex flex-wrap items-center gap-2">
+            <legend className="mb-2 text-lg font-bold">Jakość obrazu na telewizorze</legend>
+            {QUALITIES.map(([quality, label]) => (
+              <SmallButton
+                key={quality}
+                aria-pressed={state?.quality === quality}
+                onClick={() => socket.emit('setTvQuality', quality)}
+              >
+                {label}
+              </SmallButton>
+            ))}
+          </fieldset>
+          <fieldset disabled={!connected} className="flex flex-wrap items-center gap-2">
+            <legend className="mb-2 text-lg font-bold">Dźwięki telewizora</legend>
+            {[true, false].map((on) => (
+              <SmallButton
+                key={String(on)}
+                aria-pressed={state?.sound === on}
+                onClick={() => socket.emit('setTvSound', on)}
+              >
+                {on ? 'Włączone' : 'Wyłączone'}
+              </SmallButton>
+            ))}
+            <p className="w-full text-soft">
+              Fanfary, wybuchy i brawa. Żeby zagrały, kliknij raz w oknie telewizora.
+            </p>
+          </fieldset>
+        </div>
       </section>
 
       <aside className="flex min-w-0 flex-col gap-4">
         {!inLobby && !onPodium && (
-          <div className="rounded-lg bg-slate-800 p-4">
+          <div className="rounded-lg bg-panel p-4">
             <p className="text-5xl font-bold tabular-nums">{state.points} pkt</p>
-            <p className="text-slate-300 tabular-nums">
+            <p className="text-soft tabular-nums">
               {state.seconds} s grania · {state.running ? 'punkty spadają' : 'punkty stoją'}
             </p>
           </div>
         )}
         <h2 className="text-xl font-bold">Gracze ({state?.players.length ?? 0})</h2>
         {!inLobby && !onPodium && (
-          <p className="text-slate-300">
+          <p className="text-soft">
             Komuś nie działa telefon? Gdy muzyka gra, kliknij przy nim „Odpowiada”.
           </p>
         )}
@@ -347,21 +382,6 @@ function GamePanel(props: {
             </>
           )}
         />
-        <Button disabled={!connected} onClick={() => socket.emit('skipAnimation')}>
-          Pomiń animację
-        </Button>
-        <fieldset disabled={!connected} className="flex flex-wrap items-center gap-2">
-          <legend className="mb-2 text-xl font-bold">Jakość obrazu na telewizorze</legend>
-          {QUALITIES.map(([quality, label]) => (
-            <SmallButton
-              key={quality}
-              aria-pressed={state?.quality === quality}
-              onClick={() => socket.emit('setTvQuality', quality)}
-            >
-              {state?.quality === quality ? `✓ ${label}` : label}
-            </SmallButton>
-          ))}
-        </fieldset>
       </aside>
     </div>
   )
@@ -373,7 +393,7 @@ function Thought(props: { player: HostPlayer; disabled: boolean; onHide: (hidden
   if (!thought && !hiddenThought) return null
   return (
     <span className="flex w-full items-center gap-2 text-base">
-      <span className={`min-w-0 flex-1 break-words ${thought ? '' : 'text-slate-400 line-through'}`}>
+      <span className={`min-w-0 flex-1 break-words ${thought ? '' : 'text-soft line-through'}`}>
         „{thought ?? hiddenThought}”
       </span>
       <SmallButton
@@ -435,8 +455,8 @@ function NewGame(props: { disabled: boolean; onConfirm: (keepPlayers: boolean) =
 
 function Warning({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
-    <section role="alert" className="flex flex-col items-start gap-2 rounded-lg border border-amber-400 p-4">
-      <h2 className="font-bold text-amber-400">{title}</h2>
+    <section role="alert" className="flex flex-col items-start gap-2 rounded-lg border border-gold p-4">
+      <h2 className="font-bold text-bulb">{title}</h2>
       {children}
     </section>
   )

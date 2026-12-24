@@ -23,6 +23,45 @@ export function Desk(props: {
   const { name, score, look, grey, lit } = props
   const color = grey ? '#6d7180' : look.color
   const ink = grey ? 'light' : look.ink
+  const pool = useMemo(() => toTexture(paint(128, 128, drawPool)), [])
+
+  return (
+    <group>
+      <group position={[0, 1, 0]} rotation-x={-0.1}>
+        <Board name={name} score={score} color={color} ink={ink} edge={grey ? '#9a9ca6' : lit ? '#ffffff' : COLORS.bulb} lit={lit} />
+      </group>
+      <mesh position={[0, 0.34, -0.06]}>
+        <boxGeometry args={[0.2, 0.6, 0.1]} />
+        <meshStandardMaterial color="#1a1f38" roughness={0.4} metalness={0.4} />
+      </mesh>
+      <mesh position={[0, 0.03, -0.04]}>
+        <boxGeometry args={[0.62, 0.06, 0.42]} />
+        <meshStandardMaterial color="#1a1f38" roughness={0.4} metalness={0.4} />
+      </mesh>
+      <mesh position={[0, 0.012, 0.25]} rotation-x={-Math.PI / 2} layers={NO_REFLECTION}>
+        <planeGeometry args={lit ? [3.4, 2.8] : [2.1, 1.7]} />
+        <meshBasicMaterial
+          map={pool}
+          color={color}
+          transparent
+          depthWrite={false}
+          blending={AdditiveBlending}
+        />
+      </mesh>
+    </group>
+  )
+}
+
+/** Kolorowa tablica z imieniem i punktami. Wisi na pulpicie, a w finale także na podium. */
+export function Board(props: {
+  name: string
+  score: number
+  color: string
+  ink: Look['ink']
+  edge: string
+  lit?: boolean
+}) {
+  const { name, score, color, ink, edge, lit } = props
   const { board, front } = useMemo(() => {
     const shape = roundedRect(WIDTH, HEIGHT, 0.07)
     const front = new ShapeGeometry(shape, 8)
@@ -52,37 +91,15 @@ export function Desk(props: {
     face.current!.color.setScalar(lit ? 1 / gl.toneMappingExposure : 1)
   })
 
-  const pool = useMemo(() => toTexture(paint(128, 128, drawPool)), [])
-
   return (
-    <group>
-      <group position={[0, 1, 0]} rotation-x={-0.1}>
-        <mesh geometry={board} position-z={-0.075}>
-          <meshBasicMaterial color={grey ? '#9a9ca6' : lit ? '#ffffff' : COLORS.bulb} />
-        </mesh>
-        <mesh geometry={front}>
-          <meshBasicMaterial ref={face} map={texture} />
-        </mesh>
-      </group>
-      <mesh position={[0, 0.34, -0.06]}>
-        <boxGeometry args={[0.2, 0.6, 0.1]} />
-        <meshStandardMaterial color="#1a1f38" roughness={0.4} metalness={0.4} />
+    <>
+      <mesh geometry={board} position-z={-0.075}>
+        <meshBasicMaterial color={edge} />
       </mesh>
-      <mesh position={[0, 0.03, -0.04]}>
-        <boxGeometry args={[0.62, 0.06, 0.42]} />
-        <meshStandardMaterial color="#1a1f38" roughness={0.4} metalness={0.4} />
+      <mesh geometry={front}>
+        <meshBasicMaterial ref={face} map={texture} />
       </mesh>
-      <mesh position={[0, 0.012, 0.25]} rotation-x={-Math.PI / 2} layers={NO_REFLECTION}>
-        <planeGeometry args={lit ? [3.4, 2.8] : [2.1, 1.7]} />
-        <meshBasicMaterial
-          map={pool}
-          color={color}
-          transparent
-          depthWrite={false}
-          blending={AdditiveBlending}
-        />
-      </mesh>
-    </group>
+    </>
   )
 }
 

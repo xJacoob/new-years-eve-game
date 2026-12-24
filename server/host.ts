@@ -46,6 +46,7 @@ export function handleHost(
     socket.on('newGame', (keepPlayers) => act(() => game.reset(keepPlayers === true)))
 
     socket.on('setTvQuality', (quality) => act(() => game.setTvQuality(quality)))
+    socket.on('setTvSound', (on) => act(() => game.setTvSound(on)))
 
     socket.on('skipAnimation', () => {
       if (socket === active) onSkipAnimation()

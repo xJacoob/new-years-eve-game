@@ -55,6 +55,8 @@ export type GameState = {
   musicAfterReveal: boolean
   undo: Undo | null
   tvQuality: TvQuality
+  /** Efekty dźwiękowe na telewizorze. */
+  tvSound: boolean
 }
 
 export type JoinResult = { ok: true; player: Player } | { ok: false; error: string }
@@ -70,6 +72,7 @@ export const newGame = (): GameState => ({
   musicAfterReveal: false,
   undo: null,
   tvQuality: 'auto',
+  tvSound: true,
 })
 
 /** Najniższy wolny numer pulpitu. */
@@ -213,7 +216,8 @@ export class Game {
   reset(keepPlayers: boolean) {
     this.stopClock()
     const players = keepPlayers ? this.state.players.map((p) => ({ ...p, score: 0 })) : []
-    Object.assign(this.state, newGame(), { players, tvQuality: this.state.tvQuality })
+    const { tvQuality, tvSound } = this.state // ustawienia telewizora zostają
+    Object.assign(this.state, newGame(), { players, tvQuality, tvSound })
     return true
   }
 
@@ -240,6 +244,12 @@ export class Game {
   setTvQuality(quality: TvQuality) {
     if (!isTvQuality(quality) || quality === this.state.tvQuality) return false
     this.state.tvQuality = quality
+    return true
+  }
+
+  setTvSound(on: unknown) {
+    if (typeof on !== 'boolean' || on === this.state.tvSound) return false
+    this.state.tvSound = on
     return true
   }
 

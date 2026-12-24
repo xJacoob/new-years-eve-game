@@ -16,9 +16,9 @@ type Props<P> = {
 
 export function PlayerList<P extends PublicPlayer>(props: Props<P>) {
   const { players, large, ranked, answering, action, details } = props
-  if (players.length === 0) return <p className="text-slate-400">Jeszcze nikogo nie ma.</p>
+  if (players.length === 0) return <p className="text-soft">Jeszcze nikogo nie ma.</p>
   return (
-    <ul className={large ? 'flex flex-col gap-2 text-3xl' : 'flex flex-col gap-1 text-lg'}>
+    <ul className={large ? 'flex flex-col gap-2 text-3xl' : 'flex flex-col gap-1 text-xl'}>
       {players.map((player) => {
         const notes = [
           player.name === answering && 'odpowiada',
@@ -29,11 +29,11 @@ export function PlayerList<P extends PublicPlayer>(props: Props<P>) {
           <li
             key={player.id}
             className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg px-4 py-2 ${
-              player.name === answering ? 'bg-emerald-700' : 'bg-slate-800'
+              player.name === answering ? 'bg-gold text-night' : 'bg-panel'
             }`}
           >
             <span
-              className={`min-w-0 flex-1 truncate ${player.connected && !player.locked ? '' : 'text-slate-400'}`}
+              className={`min-w-0 flex-1 truncate ${player.connected && !player.locked ? '' : 'text-soft'}`}
             >
               {ranked && <span className="mr-3 font-bold tabular-nums">{player.place}.</span>}
               {player.name}

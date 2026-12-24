@@ -1,5 +1,6 @@
 import { lazy, StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
+import './font.ts'
 import './index.css'
 import { Host } from './pages/Host.tsx'
 import { Phone } from './pages/Phone.tsx'

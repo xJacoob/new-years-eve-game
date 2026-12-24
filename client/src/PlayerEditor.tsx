@@ -40,7 +40,7 @@ export function PlayerEditor(props: {
           onChange={(event) => setScore(event.target.value)}
           inputMode="numeric"
           autoFocus
-          className="w-24 rounded border border-slate-500 bg-slate-900 px-2 py-1 tabular-nums"
+          className="w-24 rounded border border-line bg-night px-2 py-1 tabular-nums"
         />
       </label>
       <SmallButton type="submit" disabled={disabled || !valid}>

@@ -66,7 +66,7 @@ export function LinkCheck({ disabled, getSongs, onClose }: Props) {
     <section className="flex flex-col gap-4">
       <div>
         <h2 className="text-2xl font-bold">Sprawdzanie linków</h2>
-        <p className="text-slate-300">
+        <p className="text-soft">
           Każda piosenka zagra przez chwilę bez dźwięku. Nie zamykaj tego okna. Punkty i postęp gry
           się nie zmienią.
         </p>
@@ -81,10 +81,10 @@ export function LinkCheck({ disabled, getSongs, onClose }: Props) {
           </p>
         )}
         {finished && broken.length === 0 && (
-          <p className="text-emerald-400">Wszystkie piosenki działają ({total})</p>
+          <p className="text-bulb">Wszystkie piosenki działają ({total})</p>
         )}
         {finished && broken.length > 0 && (
-          <p className="text-amber-400">
+          <p className="text-bulb">
             Do poprawy: {broken.length} z {total}
           </p>
         )}
@@ -95,7 +95,7 @@ export function LinkCheck({ disabled, getSongs, onClose }: Props) {
         )}
       </div>
       {error && (
-        <p role="alert" className="text-amber-400">
+        <p role="alert" className="text-bulb">
           {error}
         </p>
       )}
@@ -103,7 +103,7 @@ export function LinkCheck({ disabled, getSongs, onClose }: Props) {
       {broken.length > 0 && (
         <ul className="flex flex-col gap-2">
           {broken.map(({ song, problem }) => (
-            <li key={song.videoId} className="rounded-lg border border-amber-400 p-3">
+            <li key={song.videoId} className="rounded-lg border border-gold p-3">
               <p className="font-bold">
                 {song.number}. {song.title} ({song.artist})
               </p>

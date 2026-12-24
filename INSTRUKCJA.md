@@ -10,6 +10,9 @@
 4. W Safari ustaw: Safari → Ustawienia → Witryny → Autoodtwarzanie → localhost → **Zezwalaj na całe
    autoodtwarzanie**.
 
+5. Otwórz http://localhost:3000/podglad i przejrzyj animacje na telewizorze. To podgląd na zmyślonych
+   danych, w grze niczego nie zmienia.
+
 ## Start
 
 Podłącz Maca do prądu i do telewizora. W terminalu wpisz:
@@ -22,11 +25,13 @@ npm run impreza
 1. **Telewizor jako osobny ekran:** Ustawienia systemowe → Ekrany → „Użyj jako: Rozszerzony ekran”.
    Przy kopii ekranu goście zobaczą panel z odpowiedziami.
 2. Na telewizor przeciągnij okno http://localhost:3000/tv i włącz pełny ekran (`Ctrl+Cmd+F`).
+   **Kliknij raz w tym oknie**, bo inaczej przeglądarka nie zagra fanfar i braw.
 3. Na ekranie Maca otwórz http://localhost:3000/host. Okno musi być widoczne, nie zminimalizowane.
 4. Dźwięk: Ustawienia systemowe → Dźwięk → wybierz telewizor albo głośnik.
 5. Włącz tryb skupienia, żeby powiadomienia nie wyskakiwały na telewizorze.
 6. Kliknij **Nowa gra → Usuń też graczy**, żeby skasować wyniki z testów.
-7. Goście skanują kod. Poproś, żeby wydłużyli czas wygaszania ekranu w telefonie.
+7. Goście skanują kod. Poproś, żeby wydłużyli czas wygaszania ekranu w telefonie
+   i wpisali swoją myśl na transparent.
 8. Gdy wszyscy są na liście, kliknij **Rozpocznij grę**.
 
 ## Każda piosenka
@@ -36,6 +41,9 @@ npm run impreza
 3. **Dobrze** albo **Źle**. Po pomyłce kliknij **Cofnij ostatnią decyzję**.
 4. Nikt nie wie: **Pokaż odpowiedź**.
 5. **Następna →**, a po ostatniej **Zakończ i pokaż podium**.
+
+Na animacje nie trzeba czekać, wszystkie przyciski działają od razu. **Pomiń animację** od razu pokazuje
+ranking albo całe podium. Niestosowne zdanie zdejmiesz z telewizora przyciskiem **Ukryj** przy graczu.
 
 ## Gdy coś nie działa
 
@@ -47,6 +55,9 @@ npm run impreza
 | Telefon się rozładował | W panelu kliknij przy tym graczu **Odpowiada**, gdy muzyka gra. |
 | Gracz ma inny telefon | Niech wpisze to samo imię. Odzyska punkty, jeśli stary telefon jest rozłączony. |
 | Nie ma dźwięku | Kliknij odtwarzanie w samym odtwarzaczu. Sprawdź wyjście dźwięku w Macu. |
+| Nie słychać fanfar i braw | Kliknij raz w oknie telewizora. W panelu „Dźwięki telewizora” muszą być włączone. Podczas piosenki są celowo ciche. |
+| Obraz na telewizorze się tnie | W panelu ustaw „Jakość obrazu na telewizorze” na **Niska**. |
+| Scena 3D nie działa | Otwórz http://localhost:3000/tv-prosty. To ta sama gra bez 3D. |
 | Reklama w odtwarzaczu | Poczekaj albo ją pomiń. |
 | Piosenka się nie odtwarza | Kliknij **Następna →**. |
 | Panel albo telewizor się zawiesił | Odśwież stronę. Punkty są na serwerze. |

@@ -21,6 +21,7 @@ export function loadGame(file: string): GameState {
         thoughtHidden: player.thoughtHidden === true,
       }))
       if (!isTvQuality(state.tvQuality)) state.tvQuality = 'auto'
+      if (typeof state.tvSound !== 'boolean') state.tvSound = true
       return state
     }
     throw new Error('nieznany format')

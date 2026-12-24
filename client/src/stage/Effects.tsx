@@ -2,9 +2,9 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { type Group, Vector3 } from 'three'
 import { createConfetti } from './confetti.ts'
-import { HIT_MS, JOY_MS, type Cue } from './director.ts'
+import { HIT_MS, JOY_MS, PARTY_MS, STRIKE_MS, type Cue } from './director.ts'
 import { createFireworks } from './fireworks.ts'
-import type { deskPlace } from './layout.ts'
+import { type deskPlace, PODIUM } from './layout.ts'
 import { COLORS, NO_REFLECTION, type Quality } from './theme.ts'
 
 type Place = ReturnType<typeof deskPlace>
@@ -19,10 +19,13 @@ export function Effects(props: {
   cue: Cue | null
   /** Pulpit gracza, którego dotyczy zdarzenie. */
   target: Place | null
+  /** Początek finału. null: gra trwa. */
+  finale: { at: number; reveals: { at: number; x: number; height: number }[] } | null
   rockets: { id: string; at: number; target: Place }[]
   quality: Quality
 }) {
-  const { cue, target, rockets, quality } = props
+  const { cue, target, finale, rockets, quality } = props
+  const nextParty = useRef({ confetti: 0, fireworks: 0 })
   const high = quality === 'high'
   const fireworks = useMemo(() => createFireworks(12, high ? 150 : 60), [high])
   const confetti = useMemo(() => createConfetti(8, high ? 170 : 70), [high])
@@ -36,6 +39,34 @@ export function Effects(props: {
       fireworks.clear()
       confetti.clear()
       return
+    }
+    if (kind === 'podium' && finale) {
+      const add = (at: number, run: () => void) => plan.current.push({ at, run })
+      for (let i = 0; i < 14; i++) {
+        const angle = (i / 14) * Math.PI * 2
+        add(finale.at + STRIKE_MS + 40 + (i % 5) * 90, () =>
+          fireworks.launch({
+            at: [Math.cos(angle) * 2.9, 7.6 + Math.sin(angle) * 1.7, -7],
+            color: pick(SPARKS),
+            power: 1.6 + Math.random(),
+          }),
+        )
+      }
+      for (const { at, x, height } of finale.reveals) {
+        add(at, () => {
+          confetti.fire([x - 0.9, height, PODIUM.z], 3.2)
+          confetti.fire([x + 0.9, height, PODIUM.z], 3.2)
+        })
+        for (let i = 0; i < 7; i++) {
+          add(at + i * 130, () =>
+            fireworks.launch({
+              at: [x + around(2.2), height + 3 + around(1.2), PODIUM.z - 2],
+              color: pick(SPARKS),
+              power: 1.8 + Math.random() * 1.2,
+            }),
+          )
+        }
+      }
     }
     if (!target) return
     const [x, , z] = target.position
@@ -75,6 +106,22 @@ export function Effects(props: {
       if (now - effect.at < 1000) effect.run()
       return false
     })
+    // Zabawa trwa, dopóki prowadzący nie zakończy: deszcz konfetti i pojedyncze wybuchy.
+    if (finale && now > finale.at + PARTY_MS - 1200) {
+      const wild = now < finale.at + PARTY_MS + 5000
+      if (now > nextParty.current.confetti) {
+        nextParty.current.confetti = now + (wild ? 650 : 1100)
+        confetti.fire([around(5), 8.5 + around(1), around(3) - 1], 4)
+      }
+      if (now > nextParty.current.fireworks) {
+        nextParty.current.fireworks = now + (wild ? 260 : 900)
+        fireworks.launch({
+          at: [around(6.5), 7.5 + around(1.8), -5.5 + around(1)],
+          color: pick(SPARKS),
+          power: 2 + Math.random() * 1.8,
+        })
+      }
+    }
     fireworks.update(delta, gl)
     confetti.update(delta, gl)
   })

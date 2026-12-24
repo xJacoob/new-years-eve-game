@@ -2,9 +2,9 @@ import type { PublicPlayer } from '../../shared/types.ts'
 
 // Kolejność jak na prawdziwym podium: drugie miejsce, pierwsze, trzecie.
 const STEPS = [
-  { place: 2, height: 'h-44', color: 'bg-slate-500' },
-  { place: 1, height: 'h-64', color: 'bg-amber-600' },
-  { place: 3, height: 'h-28', color: 'bg-orange-800' },
+  { place: 2, height: 'h-44', color: 'bg-[#5f8dff]' },
+  { place: 1, height: 'h-64', color: 'bg-gold text-night' },
+  { place: 3, height: 'h-28', color: 'bg-[#2b48d8]' },
 ]
 
 export function Podium({ players }: { players: PublicPlayer[] }) {

@@ -112,6 +112,40 @@ function Bowler({ suit, dark }: Paints) {
   )
 }
 
+/** Dodatki noszone na czubku głowy, czyli tam, gdzie korona. */
+export const HATS: Look['accessory'][] = ['cylinder', 'czapeczka', 'melonik']
+
+/** Korona zwycięzcy. */
+export function Crown() {
+  return (
+    <group rotation-x={-0.06}>
+      <mesh position-y={0.09}>
+        <cylinderGeometry args={[0.35, 0.33, 0.18, 28, 1, true]} />
+        <meshStandardMaterial color="#ffc53d" metalness={0.75} roughness={0.22} side={2} envMapIntensity={2.4} />
+      </mesh>
+      {Array.from({ length: 7 }, (_, i) => {
+        const angle = (i / 7) * Math.PI * 2
+        return (
+          <group key={i} rotation-y={angle}>
+            <mesh position={[0, 0.28, 0.34]} scale={[1, 1, 0.4]}>
+              <coneGeometry args={[0.13, 0.26, 4]} />
+              <meshStandardMaterial color="#ffc53d" metalness={0.75} roughness={0.22} envMapIntensity={2.4} />
+            </mesh>
+            <mesh position={[0, 0.43, 0.34]}>
+              <sphereGeometry args={[0.045, 12, 8]} />
+              <meshStandardMaterial color="#fff3d0" roughness={0.2} />
+            </mesh>
+            <mesh position={[0, 0.09, 0.345]}>
+              <sphereGeometry args={[0.045, 10, 8]} />
+              <meshStandardMaterial color={i % 2 ? '#e5383b' : '#2b7fd6'} roughness={0.15} />
+            </mesh>
+          </group>
+        )
+      })}
+    </group>
+  )
+}
+
 /** Sumiaste wąsy. Osobno, bo zostają na twarzy, gdy melonik odlatuje. */
 export function Moustache({ material }: { material: Material }) {
   return (

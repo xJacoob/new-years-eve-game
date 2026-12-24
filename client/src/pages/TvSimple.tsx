@@ -24,13 +24,13 @@ export function TvSimple() {
   const ranked = !!state?.answer || state?.phase === 'podium'
 
   return (
-    <main className="grid min-h-dvh grid-cols-2 items-center gap-12 p-10">
+    <main className="tv-simple grid min-h-dvh grid-cols-2 items-center gap-12 p-10">
       {!state || state.phase === 'lobby' ? (
         <section className="flex flex-col items-center gap-5 text-center">
           <h1 className="text-5xl font-bold">Jaka to piosenka?</h1>
           {join && (
             <>
-              <p className="text-2xl text-slate-300">Zeskanuj kod albo wpisz adres w telefonie</p>
+              <p className="text-2xl text-soft">Zeskanuj kod albo wpisz adres w telefonie</p>
               <img src={join.qr} alt={`Kod QR do ${join.url}`} className="w-80 rounded-lg" />
               <p className="text-4xl font-bold">{shortUrl(join)}</p>
             </>
@@ -49,23 +49,23 @@ export function TvSimple() {
             <div className="min-w-0">
               <p className="text-[9rem] leading-none font-bold tabular-nums">{state.points}</p>
               {state.answering ? (
-                <p className="text-4xl font-bold break-words text-emerald-400">
+                <p className="text-4xl font-bold break-words text-bulb">
                   {state.answering} gra o {state.points} punktów
                 </p>
               ) : (
-                <p className="text-3xl text-slate-300">punktów do zdobycia</p>
+                <p className="text-3xl text-soft">punktów do zdobycia</p>
               )}
             </div>
             <div className="shrink-0 text-right">
               <p className="text-6xl font-bold tabular-nums">{state.seconds} s</p>
-              <p className="text-2xl text-slate-300">{describe(state)}</p>
+              <p className="text-2xl text-soft">{describe(state)}</p>
             </div>
           </div>
           {join && (
             <div className="flex items-center gap-4">
               <img src={join.qr} alt={`Kod QR do ${join.url}`} className="w-28 rounded" />
               <div>
-                <p className="text-xl text-slate-300">Dołącz telefonem</p>
+                <p className="text-xl text-soft">Dołącz telefonem</p>
                 <p className="text-2xl font-bold">{shortUrl(join)}</p>
                 {!connected && <ConnectionBadge connected={false} />}
               </div>
@@ -102,9 +102,9 @@ function RevealedSong({ answer }: { answer: Answer }) {
       />
       <div>
         <p className="text-5xl font-bold break-words">{answer.title}</p>
-        <p className="mt-2 text-3xl break-words text-slate-300">{answer.artist}</p>
+        <p className="mt-2 text-3xl break-words text-soft">{answer.artist}</p>
       </div>
-      <p className="text-4xl font-bold break-words text-emerald-400">
+      <p className="text-4xl font-bold break-words text-bulb">
         {answer.winner ? `${answer.winner}: +${answer.points} punktów` : 'Nikt nie zgadł'}
       </p>
     </div>

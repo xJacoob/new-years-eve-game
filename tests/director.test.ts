@@ -6,12 +6,15 @@ import {
   EMPTY_SCENE,
   HIT_MS,
   JOY_MS,
+  PARTY_MS,
+  revealTimes,
   RISE_MS,
   skipTo,
   startOf,
   stepAt,
 } from '../client/src/stage/director.ts'
 import { lookOf } from '../client/src/stage/looks.ts'
+import { podiumPlan } from '../client/src/stage/layout.ts'
 import { actPose, standing } from '../client/src/stage/poses.ts'
 
 const ACCESSORIES = Array.from({ length: 9 }, (_, seat) => lookOf(seat).accessory)
@@ -29,6 +32,7 @@ function tv(part: Partial<TvState> & { locked?: string[] } = {}): TvState {
     answering: null,
     answer: null,
     quality: 'auto',
+    sound: true,
     players: NAMES.map((name, seat) => ({
       id: name.toLowerCase(),
       name,
@@ -127,6 +131,44 @@ describe('scenariusz', () => {
     expect(joy.acts).toEqual({})
     const fallen = skipTo(direct(EMPTY_SCENE, answering('Ala'), tv({ locked: ['Ala'] }), 0), 100)
     expect(100 - fallen.acts.ala!.at).toBeGreaterThan(HIT_MS)
+  })
+})
+
+describe('finał', () => {
+  const ranked = (...places: number[]) =>
+    places.map((place, seat) => ({ ...tv().players[0]!, id: String(seat), name: `G${seat}`, seat, place }))
+
+  it('odsłania miejsca od trzeciego do pierwszego, po północy i balonach', () => {
+    const times = revealTimes(ranked(1, 2, 3, 4, 5))
+    expect([...times.keys()]).toEqual([3, 2, 1])
+    expect(times.get(3)).toBeGreaterThan(PARTY_MS)
+    expect(times.get(1)! > times.get(2)! && times.get(2)! > times.get(3)!).toBe(true)
+  })
+
+  it('przy remisie pomija puste miejsca, a pierwsze jest zawsze ostatnie', () => {
+    expect([...revealTimes(ranked(1, 1, 3)).keys()]).toEqual([3, 1])
+    expect([...revealTimes(ranked(1, 2, 2)).keys()]).toEqual([2, 1])
+    expect([...revealTimes(ranked(1, 1, 1, 1)).keys()]).toEqual([1])
+    expect(revealTimes([]).size).toBe(0)
+  })
+
+  it('kroki kamery zgadzają się z chwilami odsłonięcia', () => {
+    const players = ranked(1, 1, 3, 4)
+    const { cue } = direct(EMPTY_SCENE, revealed('Ala'), tv({ phase: 'podium', players }), 0)
+    for (const [place, at] of revealTimes(players)) {
+      expect(stepAt(cue, at - 1)?.drum).toBe(place)
+      expect(stepAt(cue, at + 1)?.drum).toBeUndefined()
+    }
+  })
+
+  it('na podium mieszczą się wszyscy, także gdy cała dziewiątka ma remis', () => {
+    for (const places of [[1, 2, 3], [1], [1, 1, 3], [1, 2, 2, 2, 2], Array(9).fill(1)] as number[][]) {
+      const plan = podiumPlan(places)
+      expect(plan.flatMap((block) => block.spots)).toHaveLength(places.length)
+      // Kadr pokazuje ok. 7 m w bok, a stopnie nie mogą się z niego wysunąć.
+      expect(plan[2]!.x + plan[2]!.width / 2).toBeLessThan(4.9)
+      expect(plan[0]!.x - plan[0]!.width / 2).toBeGreaterThan(-4.9)
+    }
   })
 })
 

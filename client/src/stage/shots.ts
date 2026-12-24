@@ -16,9 +16,14 @@ export type Shot = {
 const GAME: Shot = { from: [0, 3, 7.2], at: [0, 3.75, -6], fov: 42.5, time: 0.55 }
 const HALL: Shot = { from: [0, 9.4, 18], at: [0, 4.3, -3], fov: 52, time: 0.8 }
 
+const CLOCK: Shot = { from: [0, 7.1, -2.2], at: [0, 7.7, -8], fov: 42, time: 0.5 }
+const PODIUM_SHOT: Shot = { from: [0, 3.2, 8.7], at: [0, 3.2, -2.4], fov: 44, time: 0.55 }
+
 /** Ujęcia: skąd kamera patrzy, na co i jak szeroko. `target` to pulpit gracza w ujęciu z bliska. */
 export function shotFor(name: ShotName, target: ReturnType<typeof deskPlace> | null): Shot {
   if (name === 'hall') return HALL
+  if (name === 'clock') return CLOCK
+  if (name === 'podium') return PODIUM_SHOT
   if (name === 'game' || !target) return GAME
   const { position, turn, scale } = target
   const [x, , z] = position

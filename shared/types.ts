@@ -74,6 +74,8 @@ export type TvState = PublicRound & {
   /** Czy odtwarzacz ma teraz grać. Po odsłonięciu muzyka gra dalej, choć punkty stoją. */
   musicOn: boolean
   quality: TvQuality
+  /** Czy telewizor gra efekty dźwiękowe. */
+  sound: boolean
 }
 
 export type HostState = Omit<TvState, 'players'> & {
@@ -121,6 +123,8 @@ export type PhoneStatus =
 
 export type PhoneState = {
   name: string
+  /** Numer pulpitu, od którego zależy kolor gracza. */
+  seat: number
   score: number
   place: number
   songNumber: number
@@ -191,6 +195,7 @@ export type HostRequests = {
   hideThought: (playerId: string, hidden: boolean) => void
   newGame: (keepPlayers: boolean) => void
   setTvQuality: (quality: TvQuality) => void
+  setTvSound: (on: boolean) => void
   /** Telewizor od razu przechodzi do końca trwającej animacji. */
   skipAnimation: () => void
   getSongs: (reply: (songs: SongToCheck[]) => void) => void

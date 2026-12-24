@@ -4,7 +4,7 @@ import { NeutralToneMapping, PMREMGenerator } from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { Balloons } from './Balloons.tsx'
 import { CameraRig } from './CameraRig.tsx'
-import { fontReady } from './canvas.ts'
+import { fontReady } from '../font.ts'
 import { Clock } from './Clock.tsx'
 import type { ScreenContent } from './drawScreen.ts'
 import { Floor } from './Floor.tsx'
@@ -22,6 +22,8 @@ type Props = {
   screen: ScreenContent
   /** Postęp gry od 0 do 1, czyli wskazówki zegara. */
   progress: number
+  /** Wielki pokaz fajerwerków za oknami. */
+  grand?: boolean
   /** Gracze i wszystko, co dzieje się na scenie. */
   children?: ReactNode
   /** Karta graficzna przestała rysować. */
@@ -35,7 +37,7 @@ const LINES: Record<Quality, number> = { high: 1080, low: 720 }
 
 /** Cała scena 3D na całe okno. */
 export function Stage(props: Props) {
-  const { quality, shot, shakeAt = -Infinity, screen, progress, children, onLost, onSlow } = props
+  const { quality, shot, shakeAt = -Infinity, screen, progress, grand = false, children, onLost, onSlow } = props
   const height = useWindowHeight()
   return (
     <Canvas
@@ -51,7 +53,7 @@ export function Stage(props: Props) {
         <WhenFontReady>
           <Lights />
           <CameraRig shot={shot} shakeAt={shakeAt} />
-          <Sky quality={quality} />
+          <Sky quality={quality} grand={grand} />
           <Hall />
           <Floor quality={quality} />
           <Screen content={screen} />
