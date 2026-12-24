@@ -143,7 +143,7 @@ export async function createApp({ dev, cacheName, stateFile, problems, songs }: 
     app.use(express.static(dist))
     app.use((req, res, next) => {
       // Tylko adresy ekranów dostają stronę. Cała reszta to uczciwe 404.
-      if (/^\/(tv|host)\/?$/i.test(req.path)) res.sendFile('index.html', { root: dist })
+      if (/^\/(tv|host|podglad)\/?$/i.test(req.path)) res.sendFile('index.html', { root: dist })
       else next()
     })
   }

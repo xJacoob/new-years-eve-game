@@ -45,9 +45,11 @@ describe('dostęp do panelu i piosenek (tryb dev)', () => {
       expect(response.status, url).toBe(200)
       const code = await response.text()
       if (url.includes('/node_modules/')) continue
-      for (const [, next] of code.matchAll(/from "(\/[^"]+)"/g)) queue.push(next!)
+      // Zwykłe importy, importy samych plików i strony ładowane dopiero po wejściu (scena 3D).
+      for (const [, next] of code.matchAll(/(?:from |import |import\()"(\/[^"]+)"/g)) queue.push(next!)
     }
     expect([...seen].some((url) => url.includes('react-dom'))).toBe(true)
+    expect([...seen].some((url) => url.includes('/deps/three.js'))).toBe(true)
   })
 
   it('Mac wchodzi do panelu', async () => {

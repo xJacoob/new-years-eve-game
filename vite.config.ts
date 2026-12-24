@@ -9,6 +9,16 @@ const root = path.dirname(fileURLToPath(import.meta.url))
 export default defineConfig({
   root: path.join(root, 'client'),
   plugins: [react(), tailwindcss()],
+  // Vite widzi tylko zwykłe importy. Biblioteki sceny 3D odkryłby dopiero po wejściu na jej stronę
+  // i przeładował ją w trakcie, co kończy się błędem 504. Dlatego przygotowuje je od razu.
+  optimizeDeps: {
+    include: [
+      'three',
+      '@react-three/fiber',
+      'three/examples/jsm/objects/Reflector.js',
+      'three/examples/jsm/environments/RoomEnvironment.js',
+    ],
+  },
   build: { outDir: path.join(root, 'dist'), emptyOutDir: true },
   server: {
     fs: {
