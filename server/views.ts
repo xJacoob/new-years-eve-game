@@ -81,11 +81,13 @@ export function viewForHost(game: Game, isConnected: IsConnected, problems: stri
       return { ...view, hiddenThought: player?.thoughtHidden ? player.thought : null }
     }),
     problems,
+    lockedSongs: game.lockedSongs,
     song: song
       ? {
           videoId: song.videoId,
           title: song.title,
           artist: song.artist,
+          startAt: song.startAt ?? 0,
           position: round?.position ?? 0,
         }
       : null,

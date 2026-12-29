@@ -1,25 +1,33 @@
 import { useEffect, useState } from 'react'
 import type { Socket } from 'socket.io-client'
-import type { HostEvents, HostPlayer, HostRequests, HostState, Phase, TvQuality } from '../../../shared/types.ts'
+import type { HostEvents, HostPlayer, HostRequests, HostState, LibraryCategory, Phase, PlaylistView, TvQuality } from '../../../shared/types.ts'
 import { Button, SmallButton } from '../Button.tsx'
 import { ConnectionBadge } from '../ConnectionBadge.tsx'
+import { Library } from '../Library.tsx'
 import { LinkCheck } from '../LinkCheck.tsx'
 import { PlayerEditor } from '../PlayerEditor.tsx'
 import { PlayerList } from '../PlayerList.tsx'
+import { Playlist } from '../Playlist.tsx'
 import { useSocket } from '../useSocket.ts'
 import { useMusic } from '../youtube/useMusic.ts'
 
 export function Host() {
   const { socket, connected } = useSocket<HostEvents, HostRequests>('/host')
   const [state, setState] = useState<HostState | null>(null)
+  const [playlist, setPlaylist] = useState<PlaylistView | null>(null)
+  const [library, setLibrary] = useState<LibraryCategory[]>([])
   const [replaced, setReplaced] = useState(false)
 
   useEffect(() => {
     const onReplaced = () => setReplaced(true)
     socket.on('state', setState)
+    socket.on('playlist', setPlaylist)
+    socket.on('library', setLibrary)
     socket.on('replaced', onReplaced)
     return () => {
       socket.off('state', setState)
+      socket.off('playlist', setPlaylist)
+      socket.off('library', setLibrary)
       socket.off('replaced', onReplaced)
     }
   }, [socket])
@@ -64,15 +72,34 @@ export function Host() {
           onClose={() => setChecking(false)}
         />
       ) : (
-        <GamePanel
-          socket={socket}
-          state={state}
-          connected={connected}
-          onCheckLinks={() => {
-            socket.emit('pause')
-            setChecking(true)
-          }}
-        />
+        <>
+          <GamePanel
+            socket={socket}
+            state={state}
+            connected={connected}
+            onCheckLinks={() => {
+              socket.emit('pause')
+              setChecking(true)
+            }}
+          />
+          {playlist && state && (
+            <div className="grid items-start gap-4 lg:grid-cols-2">
+              <Library
+                socket={socket}
+                categories={library}
+                playlist={playlist.songs}
+                mayListen={connected && BETWEEN_ROUNDS.includes(state.phase) && !state.musicOn}
+                disabled={!connected}
+              />
+              <Playlist
+                socket={socket}
+                playlist={playlist}
+                locked={state.lockedSongs}
+                disabled={!connected}
+              />
+            </div>
+          )}
+        </>
       )}
     </main>
   )
@@ -84,7 +111,7 @@ const QUALITIES: [TvQuality, string][] = [
   ['low', 'Niska'],
 ]
 
-/** Fazy, w których nie trwa żadna runda, więc można bezpiecznie sprawdzać linki. */
+/** Fazy, w których nie trwa żadna runda, więc można sprawdzać linki i odsłuchiwać. */
 const BETWEEN_ROUNDS: Phase[] = ['lobby', 'ready', 'revealed', 'podium']
 
 function GamePanel(props: {
@@ -96,6 +123,7 @@ function GamePanel(props: {
   const { socket, state, connected } = props
   const music = useMusic({
     song: state?.song ?? null,
+    waiting: state?.phase === 'ready',
     // Bez serwera nikt nie może się zgłosić, więc muzyka też staje.
     musicOn: connected && !!state?.musicOn,
     mayPlay: connected && !!state && !['lobby', 'answering', 'podium'].includes(state.phase),

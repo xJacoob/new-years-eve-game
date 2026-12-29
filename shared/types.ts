@@ -1,6 +1,6 @@
 // Typy wspólne dla serwera i ekranów. Same opisy kształtu danych i limity, żadnych danych.
 
-/** Jedna piosenka z pliku songs.ts. Tylko serwer i panel prowadzącego mogą ją zobaczyć. */
+/** Jedna piosenka. Tylko serwer i panel prowadzącego mogą ją zobaczyć. */
 export type Song = {
   url: string
   title: string
@@ -11,6 +11,36 @@ export type Song = {
 
 /** Piosenka na liście do sprawdzenia linków. Trafia tylko do panelu. */
 export type SongToCheck = Song & { number: number; videoId: string }
+
+/** Playlista gry w panelu. Osobno od HostState, bo ten wychodzi co sekundę. */
+export type PlaylistView = {
+  songs: PlaylistSong[]
+  saved: { name: string; count: number }[]
+  /** Co cofnie "Cofnij", np. "wyczyszczenie". null: nie ma czego. */
+  undo: string | null
+}
+
+export type PlaylistSong = Song & { videoId: string }
+
+export type LibrarySong = PlaylistSong & {
+  durationSec?: number
+  /** Dane mogą być złe, np. zgadnięte automatycznie. Znika po zapisaniu przez "Popraw". */
+  uncertain?: boolean
+}
+
+export type LibraryCategory = { name: string; songs: LibrarySong[] }
+
+/** Wynik wczytania pliku biblioteki. `skipped`: pominięte wpisy z powodem. */
+export type ImportReport =
+  | { ok: true; count: number; skipped: string[] }
+  | { ok: false; error: string; skipped: string[] }
+
+export type SaveResult = { ok: true } | { ok: false; error: string }
+
+/** Dane filmu z YouTube. `manual`: link jest dobry, ale tytuł trzeba wpisać ręcznie. */
+export type LookUpResult =
+  | { ok: true; url: string; title: string; artist: string }
+  | { ok: false; error: string; manual: boolean }
 
 /** Dane do dołączenia pokazywane na telewizorze. */
 export type JoinInfo = {
@@ -81,7 +111,9 @@ export type TvState = PublicRound & {
 export type HostState = Omit<TvState, 'players'> & {
   players: HostPlayer[]
   problems: string[]
-  song: { videoId: string; title: string; artist: string; position: number } | null
+  /** Tylu piosenek z początku playlisty nie da się już usunąć ani przesunąć. */
+  lockedSongs: number
+  song: { videoId: string; title: string; artist: string; startAt: number; position: number } | null
   /** Decyzja, którą można cofnąć. */
   undo: { kind: 'correct' | 'wrong'; name: string } | null
 }
@@ -167,6 +199,8 @@ export type TvEvents = {
 /** Serwer → panel prowadzącego. */
 export type HostEvents = {
   state: (state: HostState) => void
+  playlist: (playlist: PlaylistView) => void
+  library: (categories: LibraryCategory[]) => void
   /** Panel otwarto w innym oknie, więc to przestaje sterować grą. */
   replaced: () => void
 }
@@ -198,5 +232,26 @@ export type HostRequests = {
   setTvSound: (on: boolean) => void
   /** Telewizor od razu przechodzi do końca trwającej animacji. */
   skipAnimation: () => void
+  /** Treść pliku biblioteka.json. */
+  importLibrary: (text: string, reply: (report: ImportReport) => void) => void
+  editSong: (videoId: string, song: Song, reply: (result: SaveResult) => void) => void
+  /** Zmienia samą sekundę startu. */
+  setStartAt: (videoId: string, startAt: number, reply: (result: SaveResult) => void) => void
+  lookUpSong: (url: string, reply: (result: LookUpResult) => void) => void
+  /** Nowa piosenka z linku, do kategorii "Moje piosenki". */
+  addToLibrary: (song: Song, reply: (result: SaveResult) => void) => void
+  addSong: (videoId: string) => void
+  /** Odpowiedź: ile piosenek naprawdę doszło. */
+  addRandom: (category: string, count: number, reply: (added: number) => void) => void
+  removeSong: (videoId: string) => void
+  /** `to`: miejsce na całej playliście, licząc od zera. */
+  moveSong: (videoId: string, to: number) => void
+  shuffleSongs: () => void
+  clearPlaylist: () => void
+  undoPlaylist: () => void
+  savePlaylist: (name: string) => void
+  loadPlaylist: (name: string) => void
+  forgetPlaylist: (name: string) => void
+  /** Piosenki z playlisty gry, do sprawdzenia linków. */
   getSongs: (reply: (songs: SongToCheck[]) => void) => void
 }

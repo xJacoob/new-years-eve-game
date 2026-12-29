@@ -2,9 +2,10 @@
 
 ## Dzień wcześniej, najlepiej w miejscu imprezy
 
-1. Wklej piosenki do `songs.ts`.
-2. Uruchom grę (komendy niżej), otwórz panel i kliknij **Sprawdź linki**. Popraw niedziałające,
-   zatrzymaj grę przez `Ctrl+C` i uruchom ją ponownie.
+1. Uruchom grę (komendy niżej) i otwórz panel. Kliknij **Wczytaj bibliotekę** i wybierz
+   `biblioteka.json`. Ułóż playlistę gry (niżej) i zapisz ją pod nazwą.
+2. Kliknij **Sprawdź linki**. Sprawdza tylko playlistę gry. Niedziałające zmień przez **Popraw**,
+   bez restartu.
 3. Dołącz telefonem przez Wi-Fi, które będzie na imprezie. Jeśli strona się nie otwiera, zobacz
    „Gdy coś nie działa”.
 4. W Safari ustaw: Safari → Ustawienia → Witryny → Autoodtwarzanie → localhost → **Zezwalaj na całe
@@ -12,6 +13,21 @@
 
 5. Otwórz http://localhost:3000/podglad i przejrzyj animacje na telewizorze. To podgląd na zmyślonych
    danych, w grze niczego nie zmienia.
+
+## Biblioteka i playlista
+
+Są na dole panelu i działają także w trakcie gry. Zagranych i bieżącej piosenki nie da się usunąć
+ani przesunąć, więc punktów nie stracisz.
+
+- **Dodaj** albo **Dodaj losowe** w kategorii: piosenki trafiają na koniec playlisty.
+- **Odsłuchaj**: działa między rundami, gdy muzyka z gry stoi. **Zacznij od tego miejsca** zapisuje
+  aktualną sekundę jako początek piosenki.
+- **Popraw**: link, tytuł, wykonawca i start. Ponowne wczytanie pliku nie skasuje poprawek.
+- **Dodaj z linku**: nowa piosenka z YouTube. Sprawdź podpowiedziany tytuł i wykonawcę.
+- **Wyczyść playlistę** działa od razu. Pomyłkę naprawia **Cofnij**, ale tylko do restartu serwera.
+
+Wszystko zapisuje się w folderze `data`. Żeby przenieść piosenki na innego Maca, skopiuj
+`data/library.json` i `data/playlists.json`, gdy gra jest wyłączona.
 
 ## Start
 

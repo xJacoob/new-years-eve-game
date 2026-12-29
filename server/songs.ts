@@ -26,6 +26,22 @@ export function getVideoId(link: string): string | null {
   return id && VIDEO_ID.test(id) ? id : null
 }
 
+/** Sprawdza jeden wpis, także z pliku, więc nie ufa nawet typom. Zwraca same znane pola. */
+export function checkSong(entry: unknown): { song: CheckedSong } | { problem: string } {
+  const { url, title, artist, startAt } = (entry ?? {}) as { [key in keyof Song]?: unknown }
+  if (typeof title !== 'string' || !title.trim() || typeof artist !== 'string' || !artist.trim()) {
+    return { problem: 'brakuje tytułu albo wykonawcy.' }
+  }
+  const videoId = typeof url === 'string' ? getVideoId(url) : null
+  if (!videoId) return { problem: 'to nie jest poprawny link do filmu na YouTube.' }
+  const song = { url: (url as string).trim(), title: title.trim(), artist: artist.trim(), videoId }
+  if (startAt === undefined || startAt === null) return { song }
+  if (typeof startAt !== 'number' || !Number.isFinite(startAt) || startAt < 0) {
+    return { problem: 'startAt musi być liczbą sekund, np. 45.' }
+  }
+  return { song: { ...song, startAt } }
+}
+
 /** Oddziela dobre piosenki od błędnych i opisuje problemy po polsku. */
 export function checkSongs(list: Song[]): { songs: CheckedSong[]; problems: string[] } {
   const songs: CheckedSong[] = []
@@ -34,28 +50,21 @@ export function checkSongs(list: Song[]): { songs: CheckedSong[]; problems: stri
 
   list.forEach((song, index) => {
     const number = index + 1
-    const name = `Piosenka ${number} (${song.title?.trim() || 'bez tytułu'})`
+    const name = `Piosenka ${number} (${song?.title || 'bez tytułu'})`
 
-    if (!song.title?.trim() || !song.artist?.trim()) {
-      problems.push(`${name}: brakuje tytułu albo wykonawcy.`)
+    const result = checkSong(song)
+    if ('problem' in result) {
+      problems.push(`${name}: ${result.problem}`)
       return
     }
-    const videoId = getVideoId(song.url ?? '')
-    if (!videoId) {
-      problems.push(`${name}: to nie jest poprawny link do filmu na YouTube.`)
-      return
-    }
-    if (song.startAt !== undefined && !(Number.isFinite(song.startAt) && song.startAt >= 0)) {
-      problems.push(`${name}: startAt musi być liczbą sekund, np. 45.`)
-      return
-    }
+    const { videoId } = result.song
     const earlier = seen.get(videoId)
     if (earlier) {
       problems.push(`${name}: ten sam film jest już jako piosenka ${earlier}.`)
       return
     }
     seen.set(videoId, number)
-    songs.push({ ...song, videoId })
+    songs.push(result.song)
   })
 
   return { songs, problems }

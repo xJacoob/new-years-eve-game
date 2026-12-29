@@ -71,14 +71,16 @@ describe('dostęp do panelu i piosenek (tryb dev)', () => {
     const base = `http://${lan}:${port}`
     const root = encodeURI(process.cwd())
     const paths = [
-      '/songs.ts', '/../songs.ts', '/%2e%2e/songs.ts', '/data/state.json',
+      '/songs.ts', '/../songs.ts', '/%2e%2e/songs.ts', '/data/state.json', '/data/playlists.json', '/data/library.json',
       `/@fs${root}/songs.ts`, `/@fs${root}/songs.ts?raw`, `/@fs${root}/songs.ts?import&raw`,
+      `/@fs${root}/data/playlists.json`, `/@fs${root}/data/library.json?raw`, `/@fs${root}/data/playlists.json?raw`,
       `/@fs${root}/client/../songs.ts?url&inline`,
     ]
     for (const path of paths) {
       const body = await (await fetch(base + path)).text()
       for (const song of songs) {
-        expect(body, path).not.toContain(song.title)
+        // Tytuł z jednego znaku, np. "@", jest w każdej stronie. Taką piosenkę zdradza link.
+        if (song.title.length > 3) expect(body, path).not.toContain(song.title)
         expect(body, path).not.toContain(song.url)
       }
     }

@@ -25,7 +25,22 @@ Stack: TypeScript, React, Vite, Tailwind, Motion, Node.js, Socket.IO.
    start/stop, poprzednia/następna, przewijanie o 5 i 10 s, „Dobrze”, „Źle”, „Pokaż odpowiedź”,
    ręczny wybór odpowiadającego gracza, „Cofnij ostatnią decyzję”, ręczna korekta punktów,
    „Nowa gra”, „Usuń gracza”, „Zakończ i pokaż podium”, „Pomiń animację”, „Ukryj”/„Pokaż” przy
-   zdaniu gracza, jakość obrazu i dźwięki telewizora.
+   zdaniu gracza, jakość obrazu i dźwięki telewizora. Pod spodem biblioteka i playlista gry.
+
+## Biblioteka i playlista
+
+- **Biblioteka** (ok. 1700 piosenek) pochodzi z pliku `biblioteka.json`:
+  `{"version":1,"categories":[{"name","songs":[{"url","title","artist","durationSec?","uncertain?","startAt?"}]}]}`.
+  Ponowne wczytanie zastępuje piosenki z pliku. Poprawki z panelu wygrywają, a piosenki dodane
+  z linku i startowe zostają. Błędne wpisy są pomijane i pokazywane.
+- **Playlista gry** ma własne kopie piosenek, bez powtórek i bez limitu. Można ją zmieniać w trakcie
+  gry, ale zagranych i bieżącej nie da się usunąć ani przesunąć. Pilnuje tego `Game.arrange`.
+- „Popraw” zmienia piosenkę w bibliotece, playliście i zapisanych playlistach. Linku zagranej
+  i bieżącej piosenki nie zmienia, bo do ID filmu przypisany jest wynik.
+- Odsłuch ma osobny odtwarzacz (`usePreview.ts`). Działa tylko poza rundą, gdy muzyka z gry stoi,
+  i nic nie wysyła do serwera poza „Zacznij od tego miejsca”.
+- Zapis: `data/library.json` i `data/playlists.json`. „Nowa gra” ich nie rusza. `songs.ts` jest
+  playlistą startową tylko wtedy, gdy tych plików jeszcze nie ma.
 
 ## Zasady gry
 
@@ -82,13 +97,12 @@ Stack: TypeScript, React, Vite, Tailwind, Motion, Node.js, Socket.IO.
   kończy się błędem 504 i pustą stroną.
 - Gra musi działać w Safari i na iPhone'ach, w trybie dev i po zbudowaniu. Sprawdzaj w WebKit, nie
   tylko w Chrome. Sam kod 200 nie dowodzi, że strona się wyświetla.
-- Piosenki dodaje użytkownik sam w `songs.ts`. Nie zmieniaj jego listy bez pytania.
+- Nie zmieniaj `songs.ts` ani plików w `data/` bez pytania. To piosenki użytkownika.
 
 ## Komendy
 
 - `npm run dev`: gra w trybie pracy, odświeża się po zmianach w plikach
-- `npm run impreza`: wersja na wieczór. Buduje stronę, startuje serwer i nie pozwala Macowi zasnąć.
-  Po zmianie `songs.ts` trzeba ją uruchomić ponownie
+- `npm run impreza`: wersja na wieczór. Buduje stronę, startuje serwer i nie pozwala Macowi zasnąć
 - `npm run build` i `npm start`: gotowa wersja
 - `npm test`: testy zasad
 - `npm run typecheck`: sprawdzenie typów

@@ -1,6 +1,10 @@
 import type { Namespace, Socket } from 'socket.io'
 import type { HostEvents, HostRequests, PlayerReport } from '../shared/types.ts'
 import type { Game } from './game.ts'
+import { alreadyThere, editSong, setStart, type Library } from './library.ts'
+import type { Playlists } from './playlist.ts'
+import { getVideoId } from './songs.ts'
+import type { lookUpSong } from './youtube.ts'
 
 /**
  * Obsługuje panel prowadzącego. Steruje zawsze tylko jedno okno, to otwarte ostatnio.
@@ -9,8 +13,15 @@ import type { Game } from './game.ts'
 export function handleHost(
   hosts: Namespace<HostRequests, HostEvents>,
   game: Game,
-  onChange: () => void,
-  onSkipAnimation: () => void,
+  playlists: Playlists,
+  library: Library,
+  lookUp: typeof lookUpSong,
+  { onChange, onPlaylistChange, onLibraryChange, onSkipAnimation }: {
+    onChange: () => void
+    onPlaylistChange: () => void
+    onLibraryChange: () => void
+    onSkipAnimation: () => void
+  },
 ) {
   let active: Socket<HostRequests, HostEvents> | null = null
 
@@ -19,11 +30,16 @@ export function handleHost(
     active?.disconnect()
     active = socket
     game.pause() // nowe okno jeszcze niczego nie odtwarza
+    socket.emit('library', library.view())
+    socket.emit('playlist', playlists.view())
     onChange()
 
     /** Wykonuje polecenie, jeśli przyszło z aktywnego okna, i odświeża ekrany po zmianie. */
     const act = (action: () => boolean) => {
       if (socket === active && action()) onChange()
+    }
+    const actOnPlaylist = (action: () => boolean) => {
+      if (socket === active && action()) onPlaylistChange()
     }
 
     socket.on('start', () => act(() => game.start()))
@@ -47,6 +63,62 @@ export function handleHost(
 
     socket.on('setTvQuality', (quality) => act(() => game.setTvQuality(quality)))
     socket.on('setTvSound', (on) => act(() => game.setTvSound(on)))
+
+    socket.on('importLibrary', (text, reply) => {
+      if (socket !== active || typeof reply !== 'function') return
+      const report = library.import(text)
+      if (report.ok) onLibraryChange()
+      reply(report)
+    })
+    socket.on('editSong', (videoId, song, reply) => {
+      if (socket !== active || typeof reply !== 'function') return
+      const result = editSong({ library, playlists, game }, videoId, song)
+      if (result.ok) {
+        onLibraryChange()
+        onPlaylistChange()
+      }
+      reply(result)
+    })
+    socket.on('setStartAt', (videoId, startAt, reply) => {
+      if (socket !== active || typeof reply !== 'function') return
+      const result = setStart({ library, playlists, game }, videoId, startAt)
+      if (result.ok) {
+        onLibraryChange()
+        onPlaylistChange()
+      }
+      reply(result)
+    })
+    socket.on('lookUpSong', async (url, reply) => {
+      if (socket !== active || typeof reply !== 'function') return
+      const same = library.find(typeof url === 'string' ? getVideoId(url) : null)
+      reply(same ? { ok: false, error: alreadyThere(same), manual: false } : await lookUp(url))
+    })
+    socket.on('addToLibrary', (song, reply) => {
+      if (socket !== active || typeof reply !== 'function') return
+      const result = library.addOwn(song)
+      if (result.ok) onLibraryChange()
+      reply(result)
+    })
+    socket.on('addSong', (videoId) =>
+      actOnPlaylist(() => {
+        const song = library.find(videoId)
+        return !!song && playlists.add([song])
+      }),
+    )
+    socket.on('addRandom', (category, count, reply) => {
+      if (socket !== active || typeof reply !== 'function') return
+      const added = playlists.addRandom(library.inCategory(category), count)
+      if (added > 0) onPlaylistChange()
+      reply(added)
+    })
+    socket.on('removeSong', (videoId) => actOnPlaylist(() => playlists.remove(videoId)))
+    socket.on('moveSong', (videoId, to) => actOnPlaylist(() => playlists.move(videoId, to)))
+    socket.on('shuffleSongs', () => actOnPlaylist(() => playlists.shuffle()))
+    socket.on('clearPlaylist', () => actOnPlaylist(() => playlists.clear()))
+    socket.on('undoPlaylist', () => actOnPlaylist(() => playlists.undo()))
+    socket.on('savePlaylist', (name) => actOnPlaylist(() => playlists.save(name)))
+    socket.on('loadPlaylist', (name) => actOnPlaylist(() => playlists.load(name)))
+    socket.on('forgetPlaylist', (name) => actOnPlaylist(() => playlists.forget(name)))
 
     socket.on('skipAnimation', () => {
       if (socket === active) onSkipAnimation()

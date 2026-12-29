@@ -48,7 +48,7 @@ export type GameState = {
   version: 1
   players: Player[]
   phase: Phase
-  /** ID filmu bieżącej piosenki. ID, a nie numer, bo kolejność w songs.ts może się zmienić. */
+  /** ID filmu bieżącej piosenki. ID, a nie numer, bo kolejność na playliście może się zmienić. */
   songId: string | null
   rounds: Record<string, Round>
   /** Czy po odsłonięciu odpowiedzi muzyka ma grać dalej. */
@@ -117,14 +117,15 @@ export class Game {
 
   constructor(
     readonly state: GameState,
-    readonly songs: CheckedSong[],
+    /** Playlista gry. Zmieniają ją tylko `arrange` i `replaceSong`. */
+    public songs: CheckedSong[],
     private readonly now: () => number = () => performance.now(),
   ) {
     // Po restarcie serwera nikt jeszcze nie potwierdził, że muzyka gra.
     if (state.phase === 'playing') state.phase = 'paused'
     state.musicAfterReveal = false
     if (state.phase === 'answering' && !this.answering) state.phase = 'paused'
-    // Bieżącą piosenkę usunięto z songs.ts: zaczynamy od pierwszej na liście.
+    // Bieżącej piosenki nie ma na playliście, np. zniknął plik: zaczynamy od pierwszej na liście.
     if (!['lobby', 'podium'].includes(state.phase) && !this.song) this.load(songs[0])
   }
 
@@ -134,6 +135,40 @@ export class Game {
 
   get songNumber() {
     return this.songs.findIndex((song) => song.videoId === this.state.songId) + 1
+  }
+
+  /**
+   * Ile piosenek z początku playlisty nie wolno już ruszyć: wszystkie do bieżącej albo ostatniej
+   * granej włącznie. Dzięki temu numery zagranych nigdy się nie zmieniają.
+   */
+  get lockedSongs() {
+    const lastPlayed = this.songs.findLastIndex(({ videoId }) => this.wasPlayed(videoId))
+    return Math.max(this.songNumber, lastPlayed + 1)
+  }
+
+  /** Układa playlistę od nowa. Zagrane i bieżąca zostają na początku, a powtórki odpadają. */
+  arrange(songs: CheckedSong[]) {
+    const seen = new Set<string>()
+    const next = [...this.songs.slice(0, this.lockedSongs), ...songs].filter(({ videoId }) => {
+      if (seen.has(videoId)) return false
+      seen.add(videoId)
+      return true
+    })
+    if (next.length === this.songs.length && next.every((song, i) => song.videoId === this.songs[i]!.videoId)) {
+      return false
+    }
+    for (const { videoId } of this.songs) if (!seen.has(videoId)) delete this.state.rounds[videoId]
+    this.songs = next
+    return true
+  }
+
+  /** Podmienia dane piosenki na playliście, np. poprawiony tytuł. Punktów i rund nie rusza. */
+  replaceSong(videoId: string, song: CheckedSong) {
+    this.songs = this.songs.map((old) => (old.videoId === videoId ? song : old))
+    const round = this.state.rounds[videoId]
+    if (song.videoId !== videoId) delete this.state.rounds[videoId]
+    // Piosenka, która jeszcze nie grała, zacznie od nowego miejsca.
+    else if (round && !this.wasPlayed(videoId)) round.position = song.startAt ?? 0
   }
 
   get round(): Round | undefined {
@@ -363,6 +398,12 @@ export class Game {
     this.runningSince = now
   }
 
+  private wasPlayed(videoId: string) {
+    const round = this.state.rounds[videoId]
+    const running = this.clockRunning && videoId === this.state.songId
+    return !!round && (running || round.elapsedMs > 0 || round.lockedIds.length > 0 || !!round.result)
+  }
+
   private player(id: string | null | undefined) {
     return this.state.players.find((player) => player.id === id)
   }
@@ -418,7 +459,7 @@ export class Game {
 export const cleanName = (name: string) =>
   name.normalize('NFC').replace(/\p{Cc}/gu, ' ').replace(/\s+/g, ' ').trim()
 
-const sameName = (a: string, b: string) => a.toLocaleLowerCase('pl') === b.toLocaleLowerCase('pl')
+export const sameName = (a: string, b: string) => a.toLocaleLowerCase('pl') === b.toLocaleLowerCase('pl')
 
 export const findByToken = (state: GameState, token: unknown) =>
   typeof token === 'string' ? state.players.find((player) => player.token === token) : undefined

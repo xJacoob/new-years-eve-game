@@ -3,7 +3,9 @@ import type { PlayerReport } from '../../../shared/types.ts'
 import { describeError, loadYouTubeApi, PlayerState, type YouTubePlayer } from './api.ts'
 
 type Options = {
-  song: { videoId: string; position: number } | null
+  song: { videoId: string; position: number; startAt: number } | null
+  /** Piosenka czeka na pierwszy start. */
+  waiting: boolean
   /** Czy muzyka ma teraz grać. Decyduje o tym serwer. */
   musicOn: boolean
   /** Czy wolno ją teraz puścić. Nie, gdy ktoś odpowiada. */
@@ -181,6 +183,16 @@ export function useMusic(options: Options) {
     setHint(null)
     if (ready && videoId) cue(videoId, latest.current.song!.position)
   }, [ready, videoId])
+
+  // Miejsce startu poprawione w piosence, która dopiero czeka: ładujemy ją od nowa.
+  const startAt = options.song?.startAt
+  const known = useRef({ videoId, startAt })
+  useEffect(() => {
+    const before = known.current
+    known.current = { videoId, startAt }
+    if (before.videoId !== videoId || before.startAt === startAt) return
+    if (ready && videoId && latest.current.waiting && notStarted()) cue(videoId, startAt!)
+  }, [ready, videoId, startAt])
 
   // 3. Serwer decyduje, czy film ma grać.
   useEffect(() => {
